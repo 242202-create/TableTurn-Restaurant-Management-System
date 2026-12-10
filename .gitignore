@@ -1,3 +1,4 @@
 out/
+target/
 data/tableturn.json
 data/tableturn.json.tmp
