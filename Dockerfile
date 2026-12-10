@@ -2,7 +2,7 @@
 FROM eclipse-temurin:17-jdk AS build
 WORKDIR /app
 COPY src ./src
-RUN mkdir out && javac -encoding UTF-8 -d out src/tableturn/*.java
+RUN mkdir out && javac -encoding UTF-8 -d out src/main/java/tableturn/*.java
 
 # ---- run ----
 FROM eclipse-temurin:17-jre

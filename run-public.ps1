@@ -39,7 +39,7 @@ if (Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyCont
     throw 'Port 8080 is already in use. Stop the other server, then run this file again.'
 }
 
-$sources = Get-ChildItem 'src\tableturn\*.java' | ForEach-Object { $_.FullName }
+$sources = Get-ChildItem 'src\main\java\tableturn\*.java' | ForEach-Object { $_.FullName }
 & $javac.Source -encoding UTF-8 -d out $sources
 if ($LASTEXITCODE -ne 0) {
     throw 'TableTurn compilation failed.'

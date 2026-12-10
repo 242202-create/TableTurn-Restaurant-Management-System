@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
-javac -encoding UTF-8 -d out (Get-ChildItem 'src\tableturn\*.java' | ForEach-Object { $_.FullName })
+javac -encoding UTF-8 -d out (Get-ChildItem 'src\main\java\tableturn\*.java' | ForEach-Object { $_.FullName })
 if ($LASTEXITCODE -ne 0) { throw 'Java compilation failed' }
 
 $server = Start-Process -FilePath 'java' -ArgumentList '-cp','out','tableturn.Main','8099' -PassThru -WindowStyle Hidden

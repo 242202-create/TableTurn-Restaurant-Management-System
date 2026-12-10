@@ -122,12 +122,12 @@ Admin Billing mein "Record cash payment" > Kitchen "Served / Picked up".
 
 ## Folder structure
 ```
-src/tableturn/Main.java       web server + REST API
-src/tableturn/Store.java      saari logic, validation, save/load, login
-src/tableturn/Customer.java   customer account (hashed password)
-src/tableturn/Json.java       chhota JSON parser/writer
+src/main/java/tableturn/Main.java       web server + REST API
+src/main/java/tableturn/Store.java      saari logic, validation, save/load, login
+src/main/java/tableturn/Customer.java   customer account (hashed password)
+src/main/java/tableturn/Json.java       chhota JSON parser/writer
 web/jsqr.js                   QR scanner library (jsQR, Apache-2.0, license: web/jsqr-LICENSE.txt)
-src/tableturn/MenuItem.java, Order.java, OrderItem.java, ApiException.java
+src/main/java/tableturn/MenuItem.java, Order.java, OrderItem.java, ApiException.java
 web/index.html                customer website
 web/staff.html                kitchen + admin website
 web/style.css, web/qrcode.js  design + offline QR library
