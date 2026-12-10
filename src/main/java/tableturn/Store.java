@@ -1135,10 +1135,11 @@ public final class Store {
             o.items.add(oi);
             sub += mi.price * e.getValue();
         }
-        o.subtotal = r2(sub);
         o.taxPercent = taxPercent;
-        o.tax = r2(sub * taxPercent / 100.0);
-        o.total = r2(o.subtotal + o.tax);
+        BillCalculator.Bill bill = new BillCalculator(taxPercent).calculate(sub, 1);
+        o.subtotal = bill.subtotal();
+        o.tax = bill.tax();
+        o.total = bill.total();
         o.id = nextOrderId++;
         o.createdAt = o.updatedAt = System.currentTimeMillis();
         o.etaMinutes = estimateMinutes();   // counted before this order joins the queue
