@@ -1,0 +1,16 @@
+# Render "Blueprint" (optional). Disks need a paid plan on Render.
+services:
+  - type: web
+    name: tableturn
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    disk:
+      name: tableturn-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: TT_ADMIN_PASS      # you type this value in the Render dashboard
+        sync: false
+      - key: TT_KITCHEN_PASS
+        sync: false

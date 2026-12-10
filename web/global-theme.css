@@ -1,0 +1,119 @@
+:root{color-scheme:light}
+body[data-theme="dark"]{color-scheme:dark}
+body[data-theme="dark"]{
+  --bg:#15110e;
+  --card:#241e19;
+  --ink:#f5ece3;
+  --muted:#b3a291;
+  --line:#4a3d33;
+  --sh:0 4px 18px rgba(0,0,0,.32);
+  background:var(--bg);
+  color:var(--ink);
+}
+body[data-theme="dark"] .top{
+  background:linear-gradient(135deg,var(--brand),#ff922b);
+  color:#fff;
+}
+body[data-theme="dark"] .card,
+body[data-theme="dark"] .sheet,
+body[data-theme="dark"] .restaurant-card,
+body[data-theme="dark"] .platform-note,
+body[data-theme="dark"] .poster{
+  background:var(--card);
+  color:var(--ink);
+  border-color:var(--line);
+}
+body[data-theme="dark"] input,
+body[data-theme="dark"] select,
+body[data-theme="dark"] textarea{
+  background:#211b16;
+  color:#f5ece3;
+  border-color:#4a3d33;
+}
+body[data-theme="dark"] .tabs,
+body[data-theme="dark"] .tab,
+body[data-theme="dark"] .chip,
+body[data-theme="dark"] .restaurant-actions a,
+body[data-theme="dark"] .restaurant-card{background:#241e19;color:#f5ece3}
+body[data-theme="dark"] .tab.on,
+body[data-theme="dark"] .chip.on{background:var(--brand);color:#fff}
+body[data-theme="dark"] .muted{color:#b3a291}
+body[data-theme="dark"] .msg.info{background:#2b231d;color:#f5ece3}
+body[data-theme="dark"] .msg.good{background:#17351f;color:#baf0c3}
+body[data-theme="dark"] .msg.err{background:#401b1b;color:#ffc1c1}
+body[data-theme="dark"] table th,
+body[data-theme="dark"] table td{border-color:#4a3d33}
+.global-theme-switch{
+  position:fixed;
+  right:14px;
+  bottom:14px;
+  z-index:95;
+  display:flex;
+  align-items:center;
+  gap:5px;
+  padding:5px;
+  border:1px solid rgba(232,89,12,.28);
+  border-radius:999px;
+  background:rgba(255,255,255,.96);
+  box-shadow:0 8px 24px rgba(0,0,0,.18);
+  backdrop-filter:blur(8px)
+}
+body[data-theme="dark"] .global-theme-switch{background:rgba(36,30,25,.96);border-color:#4a3d33}
+.global-theme-switch button{
+  border:0;
+  border-radius:999px;
+  padding:7px 10px;
+  background:transparent;
+  color:var(--ink,#2b2118);
+  font-weight:800;
+  cursor:pointer
+}
+body[data-theme="dark"] .global-theme-switch button{color:#f5ece3}
+.global-theme-switch button.on{background:var(--brand,#e8590c);color:#fff}
+body[data-theme="dark"] .poster{border-color:#ff7a18}
+body[data-theme="dark"] .poster p{color:#b3a291}
+body[data-theme="dark"] .poster h1{color:#f5ece3}
+body[data-theme="white"]{
+  --bg:#ffffff;
+  --card:#ffffff;
+  --ink:#2b2118;
+  --muted:#74695f;
+  --line:#e8dfd4;
+  --sh:0 4px 18px rgba(80,40,0,.08);
+  background:#fff;
+  color:var(--ink);
+}
+body[data-theme="white"] .top{background:linear-gradient(135deg,var(--brand),#ff922b);color:#fff}
+body[data-theme="white"] .card,
+body[data-theme="white"] .sheet,
+body[data-theme="white"] .restaurant-card,
+body[data-theme="white"] .poster{background:#fff;color:#2b2118;border-color:#e8dfd4}
+body[data-theme="white"] #modeNote,
+body[data-theme="white"] #trackBanner,
+body[data-theme="white"] #loginBanner,
+body[data-theme="white"] #viewTrack .card,
+body[data-theme="white"] #viewOrders .card,
+body[data-theme="white"] #viewStart .card,
+body[data-theme="white"] #viewMenu .pamphlet{background:#fff;color:#2b2118;border-color:#e8dfd4}
+body[data-theme="white"] #t_feedback #feedbackRows > .card,
+body[data-theme="white"] #t_chats #staffChatRows > .card{
+  background:#fffaf5;
+  border:1px solid #e8ddd0;
+  box-shadow:0 2px 8px rgba(66,38,18,.08);
+}
+body[data-theme="white"] #t_chats .msg.info{background:#fff0dc;color:#4b321f}
+body[data-theme="white"] #t_chats .msg.good{background:#e8f5e9;color:#1b5e20}
+body[data-theme="white"] .pill:not(.PENDING):not(.PREPARING):not(.READY):not(.COMPLETED):not(.CANCELLED):not(.PAID):not(.UNPAID):not(.OPEN):not(.IN_REVIEW):not(.REQUESTED):not(.RESOLVED):not(.APPROVED):not(.REFUNDED):not(.REJECTED):not(.FAILED):not(.PROCESSING){
+  background:#f1e8dc;
+  color:#49382a;
+}
+body[data-theme="white"] .pill.OPEN,
+body[data-theme="white"] .pill.IN_REVIEW,
+body[data-theme="white"] .pill.REQUESTED{background:#fff0d6;color:#744700}
+body[data-theme="white"] .pill.RESOLVED,
+body[data-theme="white"] .pill.APPROVED,
+body[data-theme="white"] .pill.REFUNDED{background:#e8f5e9;color:#1b5e20}
+body[data-theme="white"] .pill.REJECTED,
+body[data-theme="white"] .pill.FAILED{background:#fde8e8;color:#9b1c1c}
+body[data-theme="white"] .pill.PROCESSING{background:#e8f1ff;color:#1f4f82}
+@media(max-width:600px){.global-theme-switch{right:8px;bottom:8px}.global-theme-switch button{padding:7px 8px}}

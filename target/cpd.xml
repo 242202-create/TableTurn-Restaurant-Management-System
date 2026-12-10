@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pmd-cpd xmlns="https://pmd-code.org/schema/cpd-report"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         pmdVersion="7.7.0"
+         timestamp="2026-12-11T00:44:50.5378771+05:00"
+         version="1.0.0"
+         xsi:schemaLocation="https://pmd-code.org/schema/cpd-report https://pmd.github.io/schema/cpd-report_1_0_0.xsd">
+   <file path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\ApiException.java"
+         totalNumberOfTokens="31"/>
+   <file path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\CashPaymentStrategy.java"
+         totalNumberOfTokens="195"/>
+   <file path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\ChangeObserver.java"
+         totalNumberOfTokens="13"/>
+   <file path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\Customer.java"
+         totalNumberOfTokens="249"/>
+   <file path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\Json.java"
+         totalNumberOfTokens="1246"/>
+   <file path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\Main.java"
+         totalNumberOfTokens="5262"/>
+   <file path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\MenuItem.java"
+         totalNumberOfTokens="348"/>
+   <file path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\Order.java"
+         totalNumberOfTokens="859"/>
+   <file path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\OrderItem.java"
+         totalNumberOfTokens="187"/>
+   <file path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\OrderState.java"
+         totalNumberOfTokens="119"/>
+   <file path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\PaymentStrategy.java"
+         totalNumberOfTokens="20"/>
+   <file path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\PersistenceException.java"
+         totalNumberOfTokens="24"/>
+   <file path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\StaffSwingApp.java"
+         totalNumberOfTokens="725"/>
+   <file path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\Store.java"
+         totalNumberOfTokens="21683"/>
+   <file path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\StripeGateway.java"
+         totalNumberOfTokens="1531"/>
+   <file path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\ValidationException.java"
+         totalNumberOfTokens="21"/>
+   <duplication lines="9" tokens="125">
+      <file begintoken="31287"
+            column="97"
+            endcolumn="60"
+            endline="54"
+            endtoken="31411"
+            line="46"
+            path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\StripeGateway.java"/>
+      <file begintoken="31853"
+            column="70"
+            endcolumn="60"
+            endline="104"
+            endtoken="31977"
+            line="96"
+            path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\StripeGateway.java"/>
+      <codefragment><![CDATA[            .header("Idempotency-Key", "tableturn-" + restaurant + "-" + orderId + "-" + attempt)
+            .POST(HttpRequest.BodyPublishers.ofString(form.toString()))
+            .build();
+        HttpResponse<String> response = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+        Map<String, Object> result = object(Json.parse(response.body()));
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            Object error = result.get("error");
+            String message = error instanceof Map ? Json.s(object(error).get("message")) : "";
+            throw new ApiException(502, message.isEmpty() ? "Stripe could not start checkout" : message);
+]]></codefragment>
+   </duplication>
+</pmd-cpd>

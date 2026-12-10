@@ -1,0 +1,237 @@
+/* Flyer-style menu (dark wood + orange). Only active when #viewMenu has class "flyer". */
+body.customer-theme-dark{--bg:#15110e;--card:#241e19;--ink:#f5ece3;--muted:#b3a291;--line:#4a3d33;--sh:0 4px 18px rgba(0,0,0,.28)}
+body.customer-theme-dark .wrap,body.customer-theme-dark .sheet{color:var(--ink)}
+body.customer-theme-dark input,body.customer-theme-dark select,body.customer-theme-dark textarea{background:#211b16;border-color:#4a3d33;color:#f5ece3}
+body.customer-theme-dark .btn.sec{background:#241e19;color:#ff9a45;border-color:#ff7a18}
+body.customer-theme-dark .chip,body.customer-theme-dark .themebar button{background:#241e19;color:#f5ece3;border-color:#4a3d33}
+body.customer-theme-dark .chip.on,body.customer-theme-dark .themebar button.on{background:#ff7a18;color:#1a120c;border-color:#ff7a18}
+body.customer-theme-dark .choice-option.selected,body.customer-theme-dark .choice-option:hover{background:#2b231d}
+body.customer-theme-dark .mode-actions .btn.sec{background:#241e19;color:#ff9a45;border-color:#ff7a18}
+body.customer-theme-dark .msg.info{background:#2b231d;color:#f5ece3}
+body.customer-theme-dark #modeNote{background:#2b231d;color:#f5ece3;border:1px solid #4a3d33}
+body.customer-theme-dark .msg.good{background:#17351f;color:#baf0c3}
+body.customer-theme-dark .msg.err{background:#401b1b;color:#ffc1c1}
+body.menu-dark{background:#15110e;background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 2px,transparent 2px 9px),radial-gradient(1200px 500px at 85% -10%,rgba(255,122,24,.16),transparent 60%),radial-gradient(900px 500px at -10% 40%,rgba(255,122,24,.10),transparent 60%)}
+body.customer-theme-light.menu-flyer,
+body.customer-theme-light{background:#fff8f1;color:#2b2118}
+body.customer-theme-light #viewMenu.flyer #search{background:#fff;color:#2b2118;border-color:#f0e3d4}
+body.customer-theme-light #viewMenu.flyer #search::placeholder{color:#8a7a6b}
+body.customer-theme-light #viewMenu.flyer .chip{background:#fff;color:#2b2118;border-color:#f0e3d4}
+body.customer-theme-light #viewMenu.flyer .chip.on{background:#e8590c;color:#fff;border-color:#e8590c}
+body.customer-theme-light #viewMenu.flyer .muted,
+body.customer-theme-light #viewMenu.flyer .fl-ds,
+body.customer-theme-light #viewMenu.flyer .fl-contact,
+body.customer-theme-light #viewMenu.flyer .fl-rn{color:#8a7a6b}
+body.customer-theme-light #viewMenu.flyer .fl-h,
+body.customer-theme-light #viewMenu.flyer .fl-nm,
+body.customer-theme-light #viewMenu.flyer .qty b{color:#2b2118}
+body.customer-theme-light #viewMenu.flyer .fl-h{border-bottom-color:#f0d2b7}
+body.customer-theme-light #viewMenu.flyer .fl-item{border-bottom-color:#eadccc}
+body.customer-theme-light #viewMenu.flyer .fl-dots{border-bottom-color:#d6c9bb}
+body.customer-theme-light #viewMenu.flyer .modeseg button{background:#fff;color:#2b2118;border-color:#d9cdbf}
+body.customer-theme-light #viewMenu.flyer .modeseg button.on{background:#ff7a18;color:#1a120c;border-color:#ff7a18}
+body.customer-theme-light #viewMenu.flyer .pamphlet{background:#fff;border:1px solid #eadccc;border-radius:14px;padding:10px}
+body.customer-theme-light #pamphletImg{background:#fff}
+body.customer-theme-light #pamphlet,
+body.customer-theme-light .pamphlet{
+  width:100%;
+  max-width:560px;
+  margin:10px auto 16px;
+  padding:10px 10px 8px;
+  overflow:hidden;
+  background:#fff;
+  border:1.5px solid #eadccc;
+  border-radius:14px;
+  text-align:center;
+  box-shadow:0 6px 20px rgba(80,40,0,.10);
+}
+body.customer-theme-light #pamphletImg{
+  width:100%;
+  max-width:none;
+  height:auto;
+  max-height:560px;
+  object-fit:contain;
+  margin:0 auto 6px;
+  border-radius:10px;
+  box-shadow:none;
+}
+body.customer-theme-light .pamphlet-zoom,
+body.customer-theme-light #pamphletZoomHint{
+  display:block;
+  width:100%;
+  margin:0;
+  padding:6px 4px 2px;
+  border-radius:8px;
+  color:#74695f;
+  background:#fff;
+  line-height:1.35;
+  text-align:center;
+  clear:both;
+}
+body.customer-theme-light .orderhead,
+body.customer-theme-light #orderHead{
+  display:block;
+  width:100%;
+  margin:12px 0 8px;
+  padding:10px 12px;
+  border:1px solid #eadccc;
+  border-radius:12px;
+  background:#fff;
+  color:#2b2118;
+  text-align:center;
+  box-sizing:border-box;
+}
+body.customer-theme-dark #pamphlet,
+body.customer-theme-dark .pamphlet{
+  width:100%;
+  max-width:560px;
+  margin:10px auto 16px;
+  padding:10px 10px 8px;
+  overflow:hidden;
+  border:1.5px solid #4a3d33;
+  border-radius:14px;
+  text-align:center;
+}
+body.customer-theme-dark #pamphletImg{
+  width:100%;
+  max-width:none;
+  height:auto;
+  max-height:560px;
+  object-fit:contain;
+  margin:0 auto 6px;
+  border-radius:10px;
+  box-shadow:none;
+}
+body.customer-theme-dark .pamphlet-zoom,
+body.customer-theme-dark #pamphletZoomHint{
+  display:block;
+  width:100%;
+  margin:0;
+  padding:6px 4px 2px;
+  color:#b3a291;
+  background:transparent;
+  line-height:1.35;
+  text-align:center;
+  clear:both;
+}
+body.customer-theme-light #zoomOv{
+  background:rgba(255,255,255,.96);
+}
+body.customer-theme-light #zoomOv img{
+  background:#fff;
+  border-radius:12px;
+  box-shadow:0 8px 30px rgba(80,40,0,.16);
+}
+body.customer-theme-dark #zoomOv{
+  background:rgba(21,17,14,.96);
+}
+body.customer-theme-light #viewMenu .orderhead,
+body.customer-theme-light #viewMenu #orderHead,
+body.customer-theme-light #viewMenu.flyer .orderhead,
+body.customer-theme-light #viewMenu.flyer #orderHead{
+  color:#2b2118!important;
+  background:#fff!important;
+  border:1px solid #eadccc;
+  text-shadow:none;
+}
+body.customer-theme-light #viewMenu .pamphlet-zoom,
+body.customer-theme-light #viewMenu #pamphletZoomHint{
+  color:#74695f!important;
+  background:#fff!important;
+  opacity:1;
+}
+/* Full customer page theme: keep the orange header and Parcel/Dine-In accent, but change every page surface. */
+body.customer-theme-light #viewMenu,
+body.customer-theme-light #viewTrack,
+body.customer-theme-light #viewOrders,
+body.customer-theme-light #viewStart{background:transparent;color:#2b2118}
+body.customer-theme-light .pamphlet,
+body.customer-theme-light #pamphlet,
+body.customer-theme-light #zoomOv,
+body.customer-theme-light .card,
+body.customer-theme-light .sheet{background:#fff;color:#2b2118}
+body.customer-theme-light .pamphlet{border:1px solid #eadccc;border-radius:14px}
+body.customer-theme-light .orderhead,
+body.customer-theme-light #orderHead{color:#2b2118}
+body.customer-theme-light .eta,
+body.customer-theme-light .pill.COMPLETED,
+body.customer-theme-light .pill.PAID{color:inherit}
+body.customer-theme-light #modeNote,
+body.customer-theme-light #trackBanner,
+body.customer-theme-light #loginBanner{background:#fff1e3;color:#2b2118;border:1px solid #f0d2b7}
+body.customer-theme-light .cartbar button{box-shadow:0 8px 24px rgba(0,0,0,.18)}
+body.customer-theme-dark #viewMenu,
+body.customer-theme-dark #viewTrack,
+body.customer-theme-dark #viewOrders,
+body.customer-theme-dark #viewStart{background:transparent;color:#f5ece3}
+body.customer-theme-dark .pamphlet,
+body.customer-theme-dark #pamphlet,
+body.customer-theme-dark .card,
+body.customer-theme-dark .sheet{background:#241e19;color:#f5ece3}
+body.customer-theme-dark #viewTrack .eta{
+  background:#2b231d;
+  color:#f5ece3;
+  border-color:#ff7a18;
+}
+body.customer-theme-dark #viewTrack .eta .small{color:#d0bca9}
+#viewMenu .fl-hero{display:none}
+#viewMenu.flyer .fl-hero{display:block;text-align:center;padding:18px 8px 6px;position:relative}
+.fl-hero .fl-t1{font:800 1.5rem/1 "Segoe Script","Brush Script MT","Lucida Handwriting",cursive;color:#ff7a18;letter-spacing:.5px}
+.fl-hero .fl-t2{font:700 3.3rem/1 "Segoe Script","Brush Script MT","Lucida Handwriting",cursive;color:#fff;margin:2px 0}
+.fl-hero .fl-t3{font:800 1.7rem/1.1 system-ui,"Segoe UI",sans-serif;color:#ff7a18;text-transform:capitalize}
+.fl-hero .fl-rn{margin-top:8px;color:#c9b8a6;font-size:.9rem;letter-spacing:.14em;text-transform:uppercase}
+.fl-hero .fl-tg{margin-top:10px;background:transparent;color:#c9b8a6;border:1px solid #4a3d33;border-radius:99px;padding:5px 12px;font-size:.78rem;cursor:pointer}
+.fl-hero .fl-tg:hover{border-color:#ff7a18;color:#ff7a18}
+.fl-hero::before,.fl-hero::after{content:"";position:absolute;width:90px;height:90px;border-radius:50%;background:#ff7a18;opacity:.12;filter:blur(2px);z-index:0}
+.fl-hero::before{left:-24px;top:10px}.fl-hero::after{right:-24px;top:40px;width:60px;height:60px}
+#viewMenu.flyer #search{background:#221b16;color:#f5ece3;border:1.5px solid #3b2f27}
+#viewMenu.flyer #search::placeholder{color:#8f7f70}
+#viewMenu.flyer .chip{background:#221b16;color:#e9dccf;border-color:#3b2f27}
+#viewMenu.flyer .chip.on{background:#ff7a18;color:#1a120c;border-color:#ff7a18}
+#viewMenu.flyer .muted{color:#a89887}
+#viewMenu.flyer #menuGrid{display:block}
+.fl-sec{margin:20px 0 6px}
+.fl-h{font:700 2rem/1.1 "Segoe Script","Brush Script MT","Lucida Handwriting",cursive;color:#fff;margin:0 0 6px;padding-bottom:6px;border-bottom:2px solid rgba(255,122,24,.35)}
+.fl-h .or{color:#ff7a18}
+.fl-item{display:flex;gap:12px;align-items:center;padding:12px 4px;border-bottom:1px dashed #3b2f27}
+.fl-item:last-child{border-bottom:0}
+.fl-item.off{opacity:.5}
+.fl-ic{flex:none;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-size:1.9rem;background:radial-gradient(circle at 35% 30%,#ff9a45,#e8590c);box-shadow:0 0 0 3px rgba(255,122,24,.25)}
+.fl-body{flex:1;min-width:0}
+.fl-top{display:flex;align-items:baseline;gap:6px}
+.fl-nm{font-weight:800;color:#f5ece3;text-transform:uppercase;letter-spacing:.02em;font-size:.95rem}
+.fl-dots{flex:1;border-bottom:2px dotted #5a4b3f;transform:translateY(-3px);min-width:14px}
+.fl-pr{font-weight:800;color:#ff7a18;white-space:nowrap}
+.fl-ds{font-size:.8rem;color:#b3a291;margin-top:3px;line-height:1.35}
+.fl-act{flex:none}
+#viewMenu.flyer .fl-act .btn{background:#ff7a18;color:#1a120c}
+#viewMenu.flyer .fl-act .btn:hover{background:#ff9140}
+#viewMenu.flyer .qty b{color:#f5ece3}
+#viewMenu.flyer .qty button{background:#ff7a18;color:#1a120c}
+#viewMenu.flyer .soldout{color:#ff6b6b}
+.fl-foot{display:none}
+#viewMenu.flyer .fl-foot{display:block;text-align:center;margin:26px 0 8px}
+.fl-foot span{display:inline-block;background:#ff7a18;color:#1a120c;font-weight:800;border-radius:99px;padding:10px 22px;font-size:.9rem}
+@media(max-width:420px){.fl-hero .fl-t2{font-size:2.7rem}.fl-h{font-size:1.7rem}.fl-ic{width:46px;height:46px;font-size:1.6rem}}
+
+/* restaurant branding + Dine-In / Parcel selector */
+.fl-logo{display:block;margin:0 auto 6px;width:78px;height:78px;object-fit:cover;border-radius:50%;border:3px solid #ff7a18;background:#fff}
+.fl-contact{margin-top:6px;color:#c9b8a6;font-size:.82rem}
+#viewMenu:not(.flyer) .fl-hero{display:block;text-align:center;padding:8px 0}
+#viewMenu:not(.flyer) .fl-t1,#viewMenu:not(.flyer) .fl-t3{display:none}
+#viewMenu:not(.flyer) .fl-t2{font:800 1.5rem/1.2 system-ui,sans-serif;color:var(--ink,#222)}
+#viewMenu:not(.flyer) .fl-rn,#viewMenu:not(.flyer) .fl-contact{color:#777}
+.modeseg{display:flex;gap:8px;margin:12px 0 8px}
+.modeseg button{flex:1;padding:12px 8px;border-radius:12px;border:2px solid #d9cdbf;background:#fff;font-weight:800;font-size:.95rem;cursor:pointer;color:#333}
+.modeseg button.on{background:#ff7a18;border-color:#ff7a18;color:#1a120c}
+#viewMenu.flyer .modeseg button{background:#221b16;border-color:#3b2f27;color:#e9dccf}
+#viewMenu.flyer .modeseg button.on{background:#ff7a18;border-color:#ff7a18;color:#1a120c}
+.fl-ic{overflow:hidden}.fl-ic img{width:100%;height:100%;object-fit:cover;display:block}
+#viewMenu.flyer .fl-ic{width:66px;height:66px}
+
+/* when the restaurant uploaded its pamphlet picture, the picture replaces the text banner */
+#viewMenu.has-pamphlet .fl-hero{display:none!important}
+#viewMenu.flyer .pamphlet .small,#viewMenu.flyer .orderhead{color:#f5ece3}
+#viewMenu.flyer .orderhead span{color:#ff7a18}
+body.customer-theme-dark #viewMenu.flyer .orderhead,
+body.customer-theme-dark #viewMenu.flyer #orderHead{text-align:center}

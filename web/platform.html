@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Restaurants - Platform</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="global-theme.css">
+<script src="global-theme.js"></script>
+<style>
+body.platform-page{min-height:100vh;padding-bottom:24px;background:var(--bg)}
+.platform-top{padding:14px clamp(16px,5vw,56px)}
+.platform-brand{color:inherit;text-decoration:none}
+.platform-owner{font-size:.82rem}
+.platform-wrap{max-width:1100px;padding-top:30px}
+.platform-login{min-height:calc(100vh - 110px);display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,420px);align-items:center;gap:clamp(28px,7vw,90px)}
+.platform-intro{max-width:560px}.eyebrow{margin-bottom:10px;color:var(--brand);font-size:.75rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+.platform-intro h1,.platform-welcome h1{font-size:clamp(2rem,4vw,3rem);line-height:1.08;letter-spacing:-.04em}
+.platform-intro p:last-child,.platform-welcome p:last-child{max-width:560px;margin-top:12px;color:var(--muted);font-size:1.02rem}
+.platform-login-card{padding:28px;border:1px solid rgba(232,89,12,.1)}
+.platform-login-icon{display:grid;place-items:center;width:50px;height:50px;margin-bottom:16px;border-radius:16px;background:#fff1e3;font-size:1.45rem}
+.platform-login-card h2{margin-bottom:6px;font-size:1.45rem}
+.platform-note{margin-top:12px;padding:10px 12px;border-radius:10px;background:#fff8f1;color:var(--muted);font-size:.8rem;line-height:1.5}
+.platform-dashboard{display:grid;gap:18px}
+.platform-welcome{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;padding:8px 2px}
+.platform-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.platform-stat{position:relative;overflow:hidden;padding:18px 20px}
+.platform-stat:after{position:absolute;right:-16px;bottom:-30px;width:86px;height:86px;border-radius:50%;background:#fff1e3;content:""}
+.platform-stat span,.platform-stat strong,.platform-stat small{position:relative;z-index:1;display:block}
+.platform-stat span{color:var(--muted);font-size:.82rem;font-weight:700}.platform-stat strong{margin:5px 0;font-size:1.9rem;line-height:1}.platform-stat small{color:var(--muted);font-size:.75rem}
+.platform-columns{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);align-items:start;gap:16px}
+.platform-section{padding:20px}
+.platform-section-heading{display:flex;align-items:flex-start;gap:12px;margin-bottom:8px}
+.platform-step{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:11px;background:#fff1e3;color:var(--brand);font-size:.78rem;font-weight:800}
+.platform-section-heading h2{font-size:1.15rem}.platform-section-heading p{margin-top:4px;color:var(--muted);font-size:.82rem;line-height:1.45}
+.platform-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;margin-top:14px}
+.platform-form .full{grid-column:1/-1}
+.platform-hint{margin:4px 0 10px;color:var(--muted);font-size:.75rem}
+.platform-create{width:100%;margin-top:8px}
+.restaurant-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;margin-top:16px}
+.restaurant-card{min-width:0;padding:16px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.restaurant-card-head{display:flex;align-items:center;gap:11px;min-width:0}
+.restaurant-avatar{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:13px;background:#fff1e3;color:var(--brand);font-size:1.1rem;font-weight:900}
+.restaurant-title{min-width:0}.restaurant-title h3{overflow-wrap:anywhere;font-size:1rem}.restaurant-title span{display:block;margin-top:3px;color:var(--muted);font-size:.76rem}
+.restaurant-counts{display:flex;gap:8px;margin:14px 0;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.restaurant-counts span{flex:1;color:var(--muted);font-size:.77rem}.restaurant-counts b{color:var(--ink)}
+.restaurant-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.restaurant-actions a{padding:8px 6px;border:1px solid var(--line);border-radius:9px;color:var(--ink);font-size:.77rem;font-weight:700;text-align:center;text-decoration:none}
+.restaurant-actions a:hover{border-color:var(--brand);color:var(--brand)}
+.restaurant-help{margin-top:10px;color:var(--muted);font-size:.75rem}
+.restaurant-reset{display:inline-block;margin-top:12px;color:var(--brand);font-size:.8rem;font-weight:700}
+@media(max-width:760px){.platform-login{min-height:auto;grid-template-columns:1fr;gap:20px;margin:18px auto}.platform-intro h1{font-size:2rem}.platform-columns{grid-template-columns:1fr}.platform-welcome{align-items:flex-start;flex-direction:column}}
+@media(max-width:480px){.platform-top{padding:12px 14px}.platform-owner{font-size:.72rem;padding:6px 9px}.platform-wrap{padding:20px 12px}.platform-login-card,.platform-section{padding:16px}.platform-stats{gap:7px}.platform-stat{padding:13px 10px}.platform-stat strong{font-size:1.5rem}.platform-stat small{font-size:.66rem}.platform-form{grid-template-columns:1fr}.platform-form .full{grid-column:auto}.restaurant-list{grid-template-columns:1fr}}
+</style>
+</head><body class="platform-page">
+<header class="top platform-top">
+  <a class="brand-stack platform-brand" href="/" aria-label="TableTurn home">
+    <span class="project-brand">TableTurn</span><h1>Platform Owner</h1>
+  </a>
+  <span class="badge platform-owner">Restaurant network</span>
+</header>
+<main class="wrap platform-wrap">
+  <section id="login" class="platform-login">
+    <div class="platform-intro">
+      <p class="eyebrow">One workspace for every restaurant</p>
+      <h1>Manage your restaurant network.</h1>
+      <p>Create restaurant workspaces and quickly open their customer menus, staff areas and QR posters from one place.</p>
+    </div>
+    <div class="card platform-login-card">
+      <div class="platform-login-icon" aria-hidden="true">🔐</div>
+      <h2>Platform owner login</h2>
+      <p class="small muted">Sign in to manage restaurants on this TableTurn server.</p>
+      <label for="pp">Platform password</label><input id="pp" type="password" autocomplete="current-password">
+      <div id="lerr" class="msg err hide"></div>
+      <button class="btn" style="width:100%;margin-top:10px" id="pgo">Login to platform</button>
+      <p class="platform-note">Use <b>TT_PLATFORM_PASS</b>, or the main admin password if the platform password is not set.</p>
+    </div>
+  </section>
+
+  <section id="panel" class="platform-dashboard hide">
+    <div class="platform-welcome">
+      <div><p class="eyebrow">Control center</p><h1>Restaurant network</h1><p>Manage separate menus, teams, customer links and QR posters for each restaurant.</p></div>
+    </div>
+    <div class="platform-stats" aria-label="Restaurant network summary">
+      <div class="card platform-stat"><span>Restaurants</span><strong id="restaurantCount">0</strong><small>Active workspaces</small></div>
+      <div class="card platform-stat"><span>Menu items</span><strong id="menuCount">0</strong><small>Across all restaurants</small></div>
+      <div class="card platform-stat"><span>Orders</span><strong id="orderCount">0</strong><small>Across all restaurants</small></div>
+    </div>
+    <div class="platform-columns">
+      <section class="card platform-section">
+        <div class="platform-section-heading"><span class="platform-step">01</span><div><h2>Add a restaurant</h2><p>Each restaurant starts with its own empty menu and separate staff access.</p></div></div>
+        <div class="platform-form">
+          <div><label for="rName">Restaurant name *</label><input id="rName" maxlength="50" placeholder="Lahori Dera" autocomplete="organization"></div>
+          <div><label for="rSlug">Link name *</label><input id="rSlug" maxlength="30" placeholder="lahori-dera" autocapitalize="none" autocomplete="off"><p class="platform-hint">Auto-fills from the restaurant name.</p></div>
+          <div><label for="rUser">Owner username *</label><input id="rUser" maxlength="20" placeholder="owner" autocapitalize="none" autocomplete="username"></div>
+          <div><label for="rPass">Owner password *</label><input id="rPass" type="password" placeholder="At least 8 characters" autocomplete="new-password"></div>
+          <div id="cerr" class="msg err hide full"></div>
+          <button class="btn platform-create full" id="rGo">Create restaurant</button>
+        </div>
+      </section>
+      <section class="card platform-section">
+        <div class="platform-section-heading"><span class="platform-step">02</span><div><h2>Your restaurants</h2><p>Open each workspace or its customer-facing QR poster.</p></div></div>
+        <div id="list" class="restaurant-list"><p class="small muted">Loading restaurants…</p></div>
+      </section>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+let tk = '';
+try { tk = sessionStorage.getItem('tt_platform') || ''; } catch (_) {}
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2500); }
+async function api(path, body) {
+  const r = await fetch('/api/platform/' + path, {method: body ? 'POST' : 'GET', headers: {'Content-Type': 'application/json', ...(tk ? {Authorization: 'Bearer ' + tk} : {})}, body: body ? JSON.stringify(body) : undefined});
+  let d = {}; try { d = await r.json(); } catch (e) {}
+  if (!r.ok) { if (r.status === 401 && tk) { tk = ''; show(false); } throw new Error(d.error || 'Error'); }
+  return d;
+}
+function show(on) { $('#login').classList.toggle('hide', on); $('#panel').classList.toggle('hide', !on); if (on) load(); }
+$('#pgo').onclick = async () => {
+  try { const d = await api('login', {password: $('#pp').value}); tk = d.token; try { sessionStorage.setItem('tt_platform', tk); } catch (_) {} $('#lerr').classList.add('hide'); show(true); }
+  catch (e) { $('#lerr').textContent = e.message; $('#lerr').classList.remove('hide'); }
+};
+$('#pp').onkeydown = e => { if (e.key === 'Enter') $('#pgo').click(); };
+async function load() {
+  const list = $('#list');
+  list.innerHTML = '<p class="small muted">Loading restaurants…</p>';
+  try {
+    const l = await api('restaurants'), base = location.origin;
+    $('#restaurantCount').textContent = l.length;
+    $('#menuCount').textContent = l.reduce((sum, r) => sum + r.menuItems, 0);
+    $('#orderCount').textContent = l.reduce((sum, r) => sum + r.orders, 0);
+    list.innerHTML = l.length ? l.map(r => {
+      const q = r.slug === 'default' ? '' : '?r=' + r.slug, qa = r.slug === 'default' ? '' : 'r=' + r.slug + '&';
+      const initials = esc(r.name.trim().charAt(0).toUpperCase() || 'R');
+      return `<article class="restaurant-card">
+        <div class="restaurant-card-head"><span class="restaurant-avatar">${initials}</span><div class="restaurant-title"><h3>${esc(r.name)}</h3><span>/${esc(r.slug)}</span></div></div>
+        <div class="restaurant-counts"><span><b>${r.menuItems}</b> menu items</span><span><b>${r.orders}</b> orders</span></div>
+        <div class="restaurant-actions">
+          <a href="${base}/?${qa}mode=parcel" target="_blank" rel="noopener">🥡 Parcel customer menu</a>
+          <a href="${base}/staff.html${q}" target="_blank" rel="noopener">Staff login</a>
+          <a href="${base}/menu-qr.html${q}" target="_blank" rel="noopener">QR poster</a>
+          <a href="${base}/staff.html${q}#qr" target="_blank" rel="noopener">Table QR codes</a>
+        </div>
+        <p class="restaurant-help"><b>Flow:</b> Parcel needs no table. Dine-in needs the table QR and table code. Customer, staff and QR links all belong to this restaurant.</p>
+        ${r.slug === 'default' ? '' : `<a class="restaurant-reset" href="#" data-reset="${esc(r.slug)}">Reset / add owner password</a>`}
+      </article>`;
+    }).join('') : '<p class="small muted">No restaurants yet. Create the first one to get started.</p>';
+  } catch (e) {
+    list.innerHTML = `<p class="msg err">${esc(e.message)}</p>`;
+    return;
+  }
+  document.querySelectorAll('[data-reset]').forEach(a => a.onclick = async e => {
+    e.preventDefault();
+    const u = prompt('Owner username to reset (or create):', 'owner'); if (!u) return;
+    const p = prompt('New password (at least 8 characters):'); if (!p) return;
+    try { await api('reset', {slug: a.dataset.reset, adminUser: u, adminPass: p}); toast('Done'); } catch (er) { toast(er.message); }
+  });
+}
+$('#rName').oninput = () => { if (!$('#rSlug').dataset.t) $('#rSlug').value = $('#rName').value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30); };
+$('#rSlug').oninput = () => { $('#rSlug').dataset.t = '1'; };
+$('#rGo').onclick = async () => {
+  const button = $('#rGo');
+  button.disabled = true; button.textContent = 'Creating…';
+  $('#cerr').classList.add('hide');
+  try {
+    await api('restaurants', {name: $('#rName').value, slug: $('#rSlug').value, adminUser: $('#rUser').value, adminPass: $('#rPass').value});
+    ['rName', 'rSlug', 'rUser', 'rPass'].forEach(i => $('#' + i).value = ''); $('#rSlug').dataset.t = ''; $('#cerr').classList.add('hide'); toast('Restaurant created'); load();
+  } catch (e) { $('#cerr').textContent = e.message; $('#cerr').classList.remove('hide'); }
+  finally { button.disabled = false; button.textContent = 'Create restaurant'; }
+};
+if (tk) show(true);
+</script>
+</body></html>

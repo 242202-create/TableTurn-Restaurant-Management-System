@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Menu QR</title>
+<link rel="stylesheet" href="global-theme.css">
+<script src="global-theme.js"></script>
+<style>
+*{box-sizing:border-box}
+body{font-family:system-ui,Segoe UI,Arial,sans-serif;margin:0;padding:clamp(12px,4vw,24px);text-align:center;background:#fff;color:#222}
+.poster{width:100%;max-width:420px;margin:0 auto;border:3px solid #222;border-radius:18px;padding:clamp(16px,4vw,24px)}
+h1{margin:0 0 4px;font-size:clamp(22px,6vw,28px)} p{margin:6px 0;color:#555}
+img{display:block;width:100%;max-width:320px;height:auto;margin:14px auto}
+#pamphletPreview{width:100%;max-width:360px;max-height:520px;object-fit:contain;border-radius:10px;border:1px solid #ddd;margin:14px auto}
+.link{font-size:13px;word-break:break-all;color:#555}
+button{margin-top:18px;padding:12px 22px;font-size:16px;border:0;border-radius:10px;background:#c0392b;color:#fff;cursor:pointer}
+@media(max-width:480px){body{padding:12px}.poster{border-radius:14px}#pamphletPreview{max-height:70vh}}
+@media print{button{display:none}}
+</style></head><body>
+<div class="poster">
+  <img id="lg" alt="" style="display:none;width:84px;height:84px;object-fit:cover;border-radius:50%;margin:0 auto 8px;border:3px solid #ff7a18">
+  <h1 id="rn">Restaurant</h1>
+  <p id="tg"></p>
+  <img id="pamphletPreview" alt="Restaurant menu pamphlet" style="display:none">
+  <p><b>Scan to see our menu &amp; order</b></p>
+  <p><b>Phone camera:</b> open the QR and allow camera permission only when scanning dine-in table QR codes.</p>
+  <img id="qr" alt="Menu QR">
+  <p id="qrError" style="display:none;color:#b42318"></p>
+  <p><b>🥡 Parcel:</b> this poster directly opens Parcel ordering.</p>
+  <p><b>🍽️ Dine-in:</b> choose Dine-In, then scan the table QR or enter its table number and code.</p>
+</div>
+<button onclick="window.print()">🖨️ Print</button>
+<script src="qrcode.js"></script>
+<script>
+(async function () {
+  const R = new URLSearchParams(location.search).get('r') || '', rq = R && R !== 'default' ? 'r=' + encodeURIComponent(R) : '';
+  const get = async path => {
+    const response = await fetch(path), data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Could not load restaurant details');
+    return data;
+  };
+  try {
+    const [base, c] = await Promise.all([
+      get('/api/qr-base' + (rq ? '?' + rq : '')),
+      get('/api/config' + (rq ? '?' + rq : ''))
+    ]);
+    const url = base.baseUrl + '/' + (rq ? '?' + rq + '&mode=parcel' : '?mode=parcel');
+    const q = qrcode(0, 'M'); q.addData(url); q.make();
+    document.getElementById('qr').src = q.createDataURL(8, 2);
+    if (c.restaurantName) { document.getElementById('rn').textContent = c.restaurantName; document.title = c.restaurantName + ' - Menu QR'; }
+    if (c.tagline) document.getElementById('tg').textContent = c.tagline;
+    if (c.hasLogo) { const l = document.getElementById('lg'); l.src = '/api/img/logo?' + (rq ? rq + '&' : '') + 'v=' + c.logoVer; l.style.display = 'block'; }
+    if (c.hasPamphlet) { const p = document.getElementById('pamphletPreview'); p.src = '/api/img/pamphlet?' + (rq ? rq + '&' : '') + 'v=' + c.pamphletVer; p.style.display = 'block'; }
+  } catch (e) {
+    const error = document.getElementById('qrError');
+    error.textContent = 'Could not generate the menu QR: ' + e.message;
+    error.style.display = 'block';
+  }
+})();
+</script>
+</body></html>
