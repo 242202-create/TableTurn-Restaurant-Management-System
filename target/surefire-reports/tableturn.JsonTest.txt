@@ -1,4 +1,4 @@
 -------------------------------------------------------------------------------
 Test set: tableturn.JsonTest
 -------------------------------------------------------------------------------
-Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.047 s -- in tableturn.JsonTest
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.012 s -- in tableturn.JsonTest

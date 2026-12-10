@@ -3,27 +3,27 @@
 import java.util.*;
 
 /** A customer account. Password is never stored: only a random salt + PBKDF2 hash. */
-<span class="nc" id="L6">public class Customer {</span>
+<span class="fc" id="L6">public class Customer {</span>
     public int id;
-<span class="nc" id="L8">    public String name = &quot;&quot;, phone = &quot;&quot;, salt = &quot;&quot;, hash = &quot;&quot;;</span>
+<span class="fc" id="L8">    public String name = &quot;&quot;, phone = &quot;&quot;, salt = &quot;&quot;, hash = &quot;&quot;;</span>
     public long createdAt;
 
     /** Safe version that can be sent to the browser (no salt, no hash). */
     public Map&lt;String, Object&gt; toMap() {
-<span class="nc" id="L13">        Map&lt;String, Object&gt; m = new LinkedHashMap&lt;&gt;();</span>
-<span class="nc" id="L14">        m.put(&quot;id&quot;, id);</span>
-<span class="nc" id="L15">        m.put(&quot;name&quot;, name);</span>
-<span class="nc" id="L16">        m.put(&quot;phone&quot;, phone);</span>
-<span class="nc" id="L17">        m.put(&quot;createdAt&quot;, createdAt);</span>
-<span class="nc" id="L18">        return m;</span>
+<span class="fc" id="L13">        Map&lt;String, Object&gt; m = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L14">        m.put(&quot;id&quot;, id);</span>
+<span class="fc" id="L15">        m.put(&quot;name&quot;, name);</span>
+<span class="fc" id="L16">        m.put(&quot;phone&quot;, phone);</span>
+<span class="fc" id="L17">        m.put(&quot;createdAt&quot;, createdAt);</span>
+<span class="fc" id="L18">        return m;</span>
     }
 
     /** Full version for the data file only. */
     public Map&lt;String, Object&gt; toStorage() {
-<span class="nc" id="L23">        Map&lt;String, Object&gt; m = toMap();</span>
-<span class="nc" id="L24">        m.put(&quot;salt&quot;, salt);</span>
-<span class="nc" id="L25">        m.put(&quot;hash&quot;, hash);</span>
-<span class="nc" id="L26">        return m;</span>
+<span class="fc" id="L23">        Map&lt;String, Object&gt; m = toMap();</span>
+<span class="fc" id="L24">        m.put(&quot;salt&quot;, salt);</span>
+<span class="fc" id="L25">        m.put(&quot;hash&quot;, hash);</span>
+<span class="fc" id="L26">        return m;</span>
     }
 
     public static Customer fromMap(Map&lt;String, Object&gt; m) {

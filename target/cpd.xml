@@ -2,11 +2,13 @@
 <pmd-cpd xmlns="https://pmd-code.org/schema/cpd-report"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          pmdVersion="7.7.0"
-         timestamp="2026-12-11T00:44:50.5378771+05:00"
+         timestamp="2026-12-11T01:03:49.2616737+05:00"
          version="1.0.0"
          xsi:schemaLocation="https://pmd-code.org/schema/cpd-report https://pmd.github.io/schema/cpd-report_1_0_0.xsd">
    <file path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\ApiException.java"
          totalNumberOfTokens="31"/>
+   <file path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\BillCalculator.java"
+         totalNumberOfTokens="166"/>
    <file path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\CashPaymentStrategy.java"
          totalNumberOfTokens="195"/>
    <file path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\ChangeObserver.java"
@@ -32,24 +34,24 @@
    <file path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\StaffSwingApp.java"
          totalNumberOfTokens="725"/>
    <file path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\Store.java"
-         totalNumberOfTokens="21683"/>
+         totalNumberOfTokens="21693"/>
    <file path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\StripeGateway.java"
          totalNumberOfTokens="1531"/>
    <file path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\ValidationException.java"
          totalNumberOfTokens="21"/>
    <duplication lines="9" tokens="125">
-      <file begintoken="31287"
+      <file begintoken="31464"
             column="97"
             endcolumn="60"
             endline="54"
-            endtoken="31411"
+            endtoken="31588"
             line="46"
             path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\StripeGateway.java"/>
-      <file begintoken="31853"
+      <file begintoken="32030"
             column="70"
             endcolumn="60"
             endline="104"
-            endtoken="31977"
+            endtoken="32154"
             line="96"
             path="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\StripeGateway.java"/>
       <codefragment><![CDATA[            .header("Idempotency-Key", "tableturn-" + restaurant + "-" + orderId + "-" + attempt)

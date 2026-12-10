@@ -3,11 +3,13 @@ tableturn\StaffSwingApp.class
 tableturn\ValidationException.class
 tableturn\OrderItem.class
 tableturn\Json.class
+tableturn\BillCalculator.class
 tableturn\OrderState.class
 tableturn\Json$P.class
 tableturn\Store$Attempts.class
 tableturn\ApiException.class
 tableturn\Store$Session.class
+tableturn\BillCalculator$Bill.class
 tableturn\ChangeObserver.class
 tableturn\Order.class
 tableturn\PersistenceException.class

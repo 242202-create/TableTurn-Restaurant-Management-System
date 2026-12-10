@@ -1,5 +1,6 @@
 tableturn\MenuItemTest.class
 tableturn\StoreTest.class
 tableturn\CashPaymentStrategyTest.class
+tableturn\BillCalculatorTest.class
 tableturn\OrderStateTest.class
 tableturn\JsonTest.class
