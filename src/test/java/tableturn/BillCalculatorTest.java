@@ -1,0 +1,44 @@
+package tableturn;
+
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class BillCalculatorTest {
+    @Test
+    public void calculatesSubtotalTaxAndTotal() {
+        BillCalculator calculator = new BillCalculator(5);
+        BillCalculator.Bill bill = calculator.calculate(1000, 2);
+        assertEquals(2000, bill.subtotal(), 0.001);
+        assertEquals(100, bill.tax(), 0.001);
+        assertEquals(2100, bill.total(), 0.001);
+    }
+
+    @Test
+    public void rejectsNegativeOrNonFiniteValues() {
+        BillCalculator calculator = new BillCalculator(5);
+        try {
+            calculator.calculate(-1, 1);
+            fail("Expected ValidationException");
+        } catch (ValidationException e) {
+            assertEquals(400, e.code);
+        }
+
+        try {
+            calculator.calculate(Double.NaN, 1);
+            fail("Expected ValidationException");
+        } catch (ValidationException e) {
+            assertEquals(400, e.code);
+        }
+    }
+
+    @Test
+    public void quantityMustBeWithinOrderLimit() {
+        BillCalculator calculator = new BillCalculator(5);
+        try {
+            calculator.calculate(100, 51);
+            fail("Expected ValidationException");
+        } catch (ValidationException e) {
+            assertEquals(400, e.code);
+        }
+    }
+}
