@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # TableTurn - Restaurant Website (Java)
 
 [![TableTurn Java CI](../../actions/workflows/build.yml/badge.svg)](../../actions/workflows/build.yml)
@@ -162,3 +163,6 @@ Dockerfile, render.yaml, HOSTING.md   online hosting
 - Naye, khaali local installs par uploaded Chaudhary Sweets & Bakers pizza pamphlet aur uski 57 size/price variants automatically seed hoti hain. QR poster (`menu-qr.html`) ka QR `/` menu ko Parcel mode mein kholta hai; customer isi menu se Dine-In tab bhi chun sakta hai.
 - Har pizza size alag orderable item hai (misal: `Malai Boti (Medium)`); Add/quantity/cart bill usi size ki price use karta hai. Special, Square Special aur Traditional Pizza ke prices pamphlet ke mutabiq rakhe gaye hain; Bihari Kabab ke square-size rates mein pamphlet ke extra charges shamil hain.
 - Tasveer `web/chaudhary-pizza-menu.png` se default seed hoti hai. Existing restaurant data ka menu overwrite nahi hota: usay replace karne ke liye Admin > Menu aur Settings mein update karein.
+=======
+# TableTurn-Restaurant-Management-System
+>>>>>>> 685af24ee7f3d1acb52162a155761110ef48b8de
