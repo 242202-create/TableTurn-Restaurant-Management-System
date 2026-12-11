@@ -64,6 +64,23 @@ public class MainApiIntegrationTest {
                 .POST(HttpRequest.BodyPublishers.noBody()).build(),
                 HttpResponse.BodyHandlers.ofString());
         assertEquals(405, method.statusCode());
+
+        Path emptyWebRoot = Files.createTempDirectory("tableturn-empty-web");
+        HttpServer packagedAssetServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        try {
+            packagedAssetServer.createContext("/", exchange ->
+                    Main.staticFile(exchange, exchange.getRequestURI().getPath(), emptyWebRoot));
+            packagedAssetServer.start();
+            HttpResponse<String> packagedPage = HttpClient.newHttpClient().send(
+                    HttpRequest.newBuilder(URI.create("http://127.0.0.1:"
+                            + packagedAssetServer.getAddress().getPort() + "/"))
+                            .GET().build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, packagedPage.statusCode());
+            assertTrue(packagedPage.body().contains("<html"));
+        } finally {
+            packagedAssetServer.stop(0);
+            Files.delete(emptyWebRoot);
+        }
     }
 
     @Test
@@ -98,6 +115,10 @@ public class MainApiIntegrationTest {
     @Test
     public void invalidAuthenticationAndRequestBodiesAreHandled() throws Exception {
         assertEquals(401, get("/api/staff/orders").statusCode());
+        assertEquals(401, request("POST", "/api/staff/feedback/insights", "{}").statusCode());
+        assertEquals(401, request("POST", "/api/staff/chats/CH-1/draft", "{}").statusCode());
+        assertEquals(401, request("POST", "/api/admin/reports/insights", "{}").statusCode());
+        assertEquals(401, request("POST", "/api/admin/menu/description", "{}").statusCode());
         assertEquals(401, request("POST", "/api/login",
                 Json.stringify(Map.of("username", "admin", "password", "wrong"))).statusCode());
         assertEquals(400, request("POST", "/api/login", "{").statusCode());
@@ -171,6 +192,9 @@ public class MainApiIntegrationTest {
                         "password", "manager123")), adminToken).statusCode());
         assertEquals(200, request("POST", "/api/admin/staff/apimanager/password",
                 Json.stringify(Map.of("password", "manager456")), adminToken).statusCode());
+        String managerToken = login("apimanager", "manager456");
+        assertEquals(403, request("POST", "/api/staff/feedback/insights", "{}",
+                managerToken).statusCode());
 
         HttpResponse<String> signup = request("POST", "/api/customer/signup",
                 Json.stringify(Map.of("name", "API Customer", "phone", "03009998877",

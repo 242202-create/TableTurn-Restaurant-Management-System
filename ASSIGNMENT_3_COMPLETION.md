@@ -1,79 +1,73 @@
 # Assignment 3 completion evidence
 
-## Verified local result
+Snapshot: 2026-12-12. This status is based on the latest local verification and
+does not claim GitHub publication or testing on a separate physical computer.
+
+## Latest verified result
 
 | Check | Result |
 |---|---:|
-| Maven build | BUILD SUCCESS |
-| JUnit | 61 passed, 0 failures, 0 errors |
-| Whole-project line coverage | 70.60% (1,700 / 2,408 lines) |
-| JaCoCo quality gate | Passed at 70% |
+| `mvn clean verify` | BUILD SUCCESS |
+| JUnit | 71 tests, 0 failures, 0 errors |
+| Whole-project line coverage | 71.83% (2,122 / 2,954 lines) |
+| JaCoCo gate | 70% minimum passed |
 | Checkstyle | 0 violations |
 | PMD | 0 violations |
 | CPD | 0 duplicate blocks |
 | SpotBugs | 0 findings |
-| Javadoc | Generated without warnings |
-| Executable JAR | `target/tableturn-1.0.0.jar` |
-| Main-Class | `tableturn.Main` |
+| Javadoc | Generated successfully |
+| Executable JAR | `target/tableturn-1.0.0.jar`, Main-Class `tableturn.Main` |
+| Packaged UI | 15 web files embedded in the JAR |
+| Standalone JAR smoke test | Health, customer home and staff page returned HTTP 200 from a working directory outside the project |
 
-## Implementation
+PMD, CPD and SpotBugs were run with
+`mvn pmd:pmd pmd:cpd spotbugs:spotbugs`. Current detailed reports are stored in
+`quality-reports/after/`.
 
-- Added `OrderFactory` and `PaymentStrategyFactory` creational patterns.
-- Extracted `OrderWorkflow` and `AccountSecurity` from `Store`.
-- Added daemon background autosave with synchronized persistence and shutdown hook.
-- Added named constants for Store limits and CashPaymentStrategy arithmetic.
-- Added explicit preconditions, postconditions and order invariants.
-- Added Strategy, State, Observer and Facade/MVC structure.
-- Extracted duplicate Stripe request handling into a shared `send()` helper.
-- Extracted Stripe checkout recovery helpers; `createStripeCheckout` is 62 lines, down from 130.
-- Added synchronized state, observer and external-payment locking.
-- Added JSON persistence, streams, collections, Swing events and logging.
+## Phase A - Implementation
 
-## Testing evidence
+The project includes Java packages and UML-mapped domain classes, Swing MVC,
+Observer, Factory, Facade, Strategy and State patterns, preconditions/invariants,
+custom exceptions, `java.util.logging`, collections/streams, JSON file persistence,
+and synchronized background autosave. The submitted UML diagrams are present, but
+their original approval cannot be verified without the approved originals or an
+approval record.
 
-- 61 JUnit tests cover domain, persistence, Store workflows, HTTP routes, Stripe verification,
-  MVC controller behavior and boundary/error cases.
-- `PublicApiDocumentationTest` audits all public method Javadocs.
-- `SourceHygieneTest` rejects stdout logging and unfinished source markers.
-- `UnusedCodeAuditTest` rejects private methods with no call or method-reference.
-- Test-first evidence:
-  - `54f0954` added a failing order-invariant test.
-  - `f35b838` implemented the invariant and made the test pass.
-- The whole-project JaCoCo gate is enforced in `pom.xml`.
+On-demand Groq AI tools are available for:
 
-## Quality evidence
+- Staff > Feedback: summarize feedback.
+- Admin > Menu: suggest a menu-item description.
+- Admin/Manager > Reports: summarize aggregate report metrics.
+- Staff > Customer chats: draft a reply for review; drafts are not sent automatically.
 
-| Metric | Before | After |
-|---|---:|---:|
-| Checkstyle | 2,190 | 0 |
-| PMD | 9 | 0 |
-| SpotBugs | 49 | 0 |
-| CPD duplicate blocks | 1 | 0 |
-| Longest Store method | 130 lines | 62 lines |
-| Whole-project line coverage | 29.5% | 70.60% |
-| Javadoc warnings | 66 | 0 |
+The Groq tests use a local mock server; no live provider call is claimed.
 
-Reports are stored under `quality-reports/after/`.
+## Phase B - Testing
 
-## Screenshots
+JUnit 4.13.2 and JaCoCo are configured. `mvn clean verify` currently passes all
+71 tests and enforces the 70% whole-project line-coverage threshold. Test-first
+evidence and representative boundary, invalid-input, API, payment, persistence,
+and MVC tests are documented in the detailed evidence and Word report.
 
-The following evidence is stored under `assignment-evidence/screenshots/`:
+## Phase C - Refactoring and quality
 
-- Customer home
-- Staff login
-- Staff dashboard
-- Quality summary
-- JaCoCo report
-- Checkstyle report
-- CPD report
+Current Checkstyle, PMD, CPD and SpotBugs reports have no findings. The evidence
+documents extracted services, before/after measurements, and remaining oversized
+class responsibilities. Historical before metrics are retained as recorded
+evidence; they were not rerun as part of this final verification.
 
-The detailed report is
-`TableTurn_Assignment_3_Report_Ultimate_v2.docx`.
+## Phase D - CI and release
 
-## External items requiring user/system access
+The build and tag-triggered release workflows, local `release/1.0.0` branch,
+annotated `v1.0.0` tag, and executable JAR are present. The JAR now contains the
+web UI and was smoke-tested from outside the project directory.
 
-- No GitHub remote URL was provided, so push, remote tag publication and GitHub Release
-  publication are not claimed complete.
-- No second physical device was supplied, so the JAR was not claimed to be tested on a
-  second device.
-- Live Stripe and wallet tests require authorized production credentials and HTTPS.
+GitHub publication is not complete: no Git remote is configured, the local tag
+does not point at current `HEAD`, and the worktree contains uncommitted changes.
+The JAR has not been tested on a separate physical computer. These external
+release steps are not represented as complete.
+
+The detailed Word report is
+`TableTurn_Assignment_3_Report_Ultimate_v2_FINAL.docx`. The original Word file
+was open in Word, so this updated copy preserves the original and avoids an
+overwrite conflict.

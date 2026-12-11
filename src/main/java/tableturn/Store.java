@@ -69,6 +69,7 @@ public final class Store {
     private final PaymentConfigurationService paymentConfigurationService =
             new PaymentConfigurationService(this);
     private final CustomerService customerService = new CustomerService(this);
+    private final GroqAiService groqAiService = new GroqAiService();
     private long changeRevision;
     private final Set<ChangeObserver> changeObservers = Collections.newSetFromMap(new IdentityHashMap<>());
 
@@ -124,6 +125,64 @@ public final class Store {
         return feedback;
     }
 
+    synchronized List<Map<String, Object>> feedbackSnapshotForInsights() {
+        List<Map<String, Object>> snapshot = new ArrayList<>();
+        for (Map<String, Object> row : feedback) {
+            Map<String, Object> safe = new LinkedHashMap<>();
+            safe.put("type", row.get("type"));
+            safe.put("rating", row.get("rating"));
+            safe.put("review", row.get("review"));
+            snapshot.add(safe);
+        }
+        return snapshot;
+    }
+
+    /**
+     * Summarizes the restaurant's feedback on demand using the configured Groq API key.
+     *
+     * @return AI-generated themes, review count, and model name
+     */
+    public Map<String, Object> feedbackInsights() {
+        return groqAiService.summarizeFeedback(feedbackSnapshotForInsights());
+    }
+
+    /**
+     * Suggests a description without changing the saved menu item.
+     *
+     * @param name item name
+     * @param category item category
+     * @return suggested description and model
+     */
+    public Map<String, Object> suggestMenuDescription(String name, String category) {
+        return groqAiService.suggestMenuDescription(
+                cleanForService(name, 60), cleanForService(category, 30));
+    }
+
+    /**
+     * Summarizes an aggregate report without sending customer records.
+     *
+     * @param filters report date filters
+     * @return AI summary and model
+     */
+    public Map<String, Object> reportInsights(Map<String, String> filters) {
+        return groqAiService.summarizeReport(reports(filters));
+    }
+
+    /**
+     * Creates a staff-only chat reply draft without sending a message.
+     *
+     * @param conversationId conversation identifier
+     * @param session authorized staff session
+     * @return draft text and model
+     */
+    public Map<String, Object> chatReplyDraft(String conversationId, Session session) {
+        List<Map<String, Object>> messages;
+        synchronized (this) {
+            messages = feedbackChatService.chatMessagesForDraft(conversationId, session);
+        }
+        return groqAiService.draftChatReply(messages);
+    }
+
     List<Map<String, Object>> conversationRecords() {
         return conversations;
     }
@@ -148,11 +207,11 @@ public final class Store {
         return customers;
     }
 
-    int nextMenuIdForService() {
+    synchronized int nextMenuIdForService() {
         return nextMenuId++;
     }
 
-    int nextCustomerIdForService() {
+    synchronized int nextCustomerIdForService() {
         return nextCustomerId++;
     }
 

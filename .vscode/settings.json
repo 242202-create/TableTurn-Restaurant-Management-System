@@ -1,8 +1,4 @@
 {
   "java.configuration.updateBuildConfiguration": "automatic",
-  "java.import.maven.enabled": true,
-  "java.project.sourcePaths": [
-    "src/main/java",
-    "src/test/java"
-  ]
+  "java.import.maven.enabled": true
 }

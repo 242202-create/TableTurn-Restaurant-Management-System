@@ -10,7 +10,7 @@
 | MenuItem | `MenuItem` | menu data and image metadata |
 | Order | `Order` | status, payment, items, bill, invariants |
 | OrderItem | `OrderItem` | line item snapshot and rounded total |
-| Store | `Store` | application model, persistence, workflows |
+| Store | `Store` | application facade, shared model state and persistence; still a large class |
 | PaymentStrategy | `PaymentStrategy` | strategy contract |
 | CashPaymentStrategy | `CashPaymentStrategy` | cash settlement implementation |
 | OrderState | `OrderState` | legal state transitions |
@@ -18,8 +18,10 @@
 | StaffSwingApp | `StaffSwingApp` | Swing view and event handling |
 | Main | `Main` | HTTP server and REST API |
 
-The visual class, sequence and state diagrams are captured in
-`assignment-evidence/diagrams.html`.
+The six supplied class/use-case/sequence/state diagrams are included in
+`assignment-evidence/uml/` and `assignment-evidence/diagrams.html`. Their presence
+does not establish that these are the originally approved diagrams; approval proof
+was not provided.
 
 ### Patterns that solve real problems
 
@@ -64,7 +66,22 @@ save operation. The autosave worker is stopped by a JVM shutdown hook.
 
 `SourceHygieneTest` fails if production Java contains `System.out.print`, `TODO`,
 or `FIXME`. `PublicApiDocumentationTest` fails if a public method lacks Javadoc.
-PMD, CPD and SpotBugs are also executed in the build.
+Current PMD, CPD and SpotBugs reports were generated separately with
+`mvn pmd:pmd pmd:cpd spotbugs:spotbugs`.
+
+### On-demand Groq AI tools
+
+- Staff > Feedback: summarize up to 30 reviews, with review text bounded to 500
+  characters; customer names and IDs are excluded.
+- Admin > Menu: suggest an item description using its name and category.
+- Admin/Manager > Reports: summarize aggregate sales/operations metrics only.
+- Staff > Customer chats: draft a reply from recent messages, redacting detected
+  email addresses and phone numbers. Staff must review and send it manually.
+
+Each action requires staff confirmation. `GROQ_API_KEY` is read from the server
+environment and `GROQ_MODEL` is optional. `GroqAiServiceTest` uses a local mock
+HTTP server for the AI request/privacy/error cases; no live provider request was
+made.
 
 ## Phase B - Testing and Coverage
 
@@ -96,9 +113,13 @@ PMD, CPD and SpotBugs are also executed in the build.
 
 ### Coverage
 
-- 50 tests, 0 failures/errors.
-- Whole-project line coverage: 70.21% (1,643 / 2,340).
+- 71 tests, 0 failures/errors (final `mvn clean verify`).
+- Whole-project line coverage: 71.83% (2,122 / 2,954).
 - JaCoCo minimum 70% is enforced by Maven.
+- `assignment-evidence/public-api-test-audit.csv` is an earlier audit snapshot
+  and was not regenerated in this final verification. JaCoCo suite execution does
+  not prove a dedicated boundary test for every public method; the exhaustive
+  method-by-method input-partition matrix remains incomplete.
 
 ## Phase C - Refactoring and Code Quality
 
@@ -120,8 +141,18 @@ PMD, CPD and SpotBugs are also executed in the build.
 | SpotBugs | 49 | 0 |
 | CPD duplicate blocks | 1 | 0 |
 | Longest Store method | 130 | 62 |
-| Whole-project coverage | 29.5% | 70.21% |
+| Whole-project coverage | 29.5% | 71.83% |
 | Javadoc warnings | 66 | 0 |
+
+The current reports were regenerated after the latest code changes. Store shrank
+from 2,298 lines in the pre-extraction revision to 2,049 lines at this report
+snapshot (249 fewer, about 10.8%). Customer, feedback/chat, reporting, menu and
+payment-configuration workflows are extracted, but Store remains oversized; a
+complete Store decomposition is not claimed. A final audit of every major class
+and dedicated input-partition tests for every public method are also not complete.
+`assignment-evidence/major-class-refactoring-audit.csv` records the measured
+current state of all three production classes above 300 lines, including where a
+valid before/after comparison is unavailable.
 
 ### Before/after snippets
 
@@ -215,7 +246,7 @@ public synchronized Session session(String token) { ... }
 
 ## Phase D - CI and Release
 
-The local release configuration is complete:
+The local release configuration is present:
 
 - build workflow runs on push and pull request;
 - Maven verify is the quality gate;
@@ -224,7 +255,29 @@ The local release configuration is complete:
 - branch `release/1.0.0` exists;
 - annotated tag `v1.0.0` exists;
 - release workflow attaches the JAR;
-- JAR smoke test returned `{"ok":true}` locally.
+- the JAR embeds all 15 web files;
+- a smoke test from a working directory outside the project returned HTTP 200
+  for `/api/health`, `/` and `/staff.html`.
 
 External publication remains blocked because no GitHub repository URL/remote was
 provided and no second physical device was supplied.
+
+## Current verification and remaining evidence (2026-12-12)
+
+- Final local build: `mvn clean verify` passed; 71 tests, zero failures/errors.
+- Current measured JaCoCo: 71.83%, 2,122 / 2,954 lines; 70% gate passed.
+- Current Checkstyle, PMD, CPD and SpotBugs reports: 0 findings/duplicates.
+- `GroqAiServiceTest` verifies all four AI tools, data minimization, missing-key
+  behavior, provider failures and malformed responses using localhost only.
+- Current Store length is 2,049 lines. Its extracted service boundaries help, but
+  order/payment, platform and persistence responsibilities remain in Store.
+- The public-method CSV is an earlier JaCoCo inventory and was not regenerated for
+  this final source snapshot. It is not proof of separate black-box tests for every
+  public method.
+- `assignment-evidence/major-class-refactoring-audit.csv` lists the three current
+  classes above 300 lines and explicitly distinguishes measured history from
+  classes that have no comparable pre-extraction snapshot.
+- Supplied UML images are embedded, but their original approval status cannot be
+  verified without the approved originals or approval record.
+- Rotate the Groq credential that was pasted into chat. Configure the replacement
+  only as the server's `GROQ_API_KEY` environment variable; do not commit it.

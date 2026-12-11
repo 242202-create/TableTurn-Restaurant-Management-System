@@ -17,15 +17,20 @@
   <p>Generated from Maven, JaCoCo, Checkstyle, PMD, CPD and SpotBugs.</p>
   <table>
     <tr><th>Check</th><th>Result</th><th>Status</th></tr>
-    <tr><td>JUnit tests</td><td>61 passed, 0 failed, 0 errors</td><td class="pass">PASS</td></tr>
-    <tr><td>Whole-project line coverage</td><td>70.60% (1,700 / 2,408 lines)</td><td class="pass">PASS</td></tr>
+    <tr><td>JUnit tests</td><td>71 passed, 0 failed, 0 errors</td><td class="pass">PASS</td></tr>
+    <tr><td>Whole-project line coverage</td><td>71.83% (2,122 / 2,954 lines)</td><td class="pass">PASS</td></tr>
     <tr><td>JaCoCo quality gate</td><td>Minimum 70%</td><td class="pass">PASS</td></tr>
     <tr><td>Checkstyle</td><td>0 violations</td><td class="pass">PASS</td></tr>
     <tr><td>PMD</td><td>0 violations</td><td class="pass">PASS</td></tr>
     <tr><td>CPD</td><td>0 duplicate blocks</td><td class="pass">PASS</td></tr>
     <tr><td>SpotBugs</td><td>0 findings</td><td class="pass">PASS</td></tr>
     <tr><td>Javadoc</td><td>Generated without warnings</td><td class="pass">PASS</td></tr>
-    <tr><td>Executable JAR</td><td>target/tableturn-1.0.0.jar with Main-Class</td><td class="pass">PASS</td></tr>
+    <tr><td>Executable JAR</td><td>Main-Class set; includes 15 web files</td><td class="pass">PASS</td></tr>
+    <tr><td>Standalone JAR smoke test</td><td>Health, customer home and staff page returned HTTP 200 outside the project folder</td><td class="pass">PASS</td></tr>
   </table>
+  <p>Final local verification: <code>mvn clean verify</code>; PMD, CPD and SpotBugs:
+    <code>mvn pmd:pmd pmd:cpd spotbugs:spotbugs</code>. Public-method JaCoCo inventory:
+    <a href="public-api-test-audit.csv">public-api-test-audit.csv</a>. Method execution does not imply
+    a separate boundary test for every method.</p>
 </body>
 </html>

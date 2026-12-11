@@ -244,6 +244,37 @@ final class FeedbackChatService {
         return result;
     }
 
+    List<Map<String, Object>> chatMessagesForDraft(
+            String conversationId, Store.Session session) {
+        Map<String, Object> conversation = null;
+        for (Map<String, Object> candidate : store.conversationRecords()) {
+            if (conversationId.equals(Json.s(candidate.get("id")))) {
+                conversation = candidate;
+                break;
+            }
+        }
+        if (conversation == null) {
+            throw new ApiException(404, "Conversation not found");
+        }
+        if ("CUSTOMER".equals(session.role()) || !canAccessChat(conversation, session)) {
+            throw new ApiException(403, "You cannot access this conversation");
+        }
+        Object value = conversation.get("messages");
+        if (!(value instanceof List<?> source)) {
+            return List.of();
+        }
+        List<Map<String, Object>> messages = new ArrayList<>();
+        for (Object item : source) {
+            if (item instanceof Map<?, ?> message) {
+                Map<String, Object> safe = new LinkedHashMap<>();
+                safe.put("role", message.get("role"));
+                safe.put("text", message.get("text"));
+                messages.add(safe);
+            }
+        }
+        return messages;
+    }
+
     Map<String, Object> postChatMessage(String conversationId, String message,
             String department, int orderId, Store.Session session) {
         String text = store.cleanForService(message, 2000);

@@ -16,6 +16,7 @@ Data automatically `data/tableturn.json` mein save hota hai.
 
 ## Java Swing staff dashboard
 - Build the executable JAR with `mvn clean verify`.
+- The JAR includes the web UI; it can be copied and run without the project's `web/` folder.
 - Start the Swing staff application with `java -jar target/tableturn-1.0.0.jar --swing`.
 - The default command `java -jar target/tableturn-1.0.0.jar` continues to start the web server.
 
@@ -124,11 +125,13 @@ Admin Billing mein "Record cash payment" > Kitchen "Served / Picked up".
 - After an order is ready, the ordering customer can rate each ordered menu item separately for quality, taste, quantity, presentation and price, and submit restaurant-service or department/staff feedback. Feedback is verified against the customer's own order and item. Admin and managers can review all restaurant feedback; department staff see matching feedback and can reply.
 - Admin > Settings stores restaurant, owner, support, kitchen and service phone numbers. Customer menu pages show available contacts as tap-to-call links. The customer Contact button opens a saved, restaurant-scoped conversation. Authenticated browser sessions use server-signalled long-poll events so saved messages, feedback and refund decisions refresh promptly without repeatedly polling on a fixed timer.
 - Restaurant Owner has a dedicated `staff.html` dashboard with that restaurant's feedback, rating summary, contact details and customer conversations. Staff > Feedback and Staff > Customer chats provide role-filtered complaint, feedback and reply tools. Kitchen is limited to food/kitchen feedback and conversations; support and service roles have their designated dashboard access. Data is persisted in that restaurant's `tableturn.json` store.
+- Optional Groq AI tools are available on demand: Staff > Feedback summarizes reviews; Admin > Menu suggests an item description; Admin/Manager > Reports summarizes aggregate sales metrics; and staff chat can draft a reply for staff review (it is never auto-sent). For local Windows use, start with `run-groq.bat` and enter an API key created in the Groq Console when prompted; input is hidden and the key is not saved to a file. Do not paste the key into chat, source code, or the browser. The launcher compiles and starts the server with `GROQ_API_KEY` set only for that server process. On hosted deployments, configure `GROQ_API_KEY` in the hosting provider's environment/secrets settings, then restart the service. Optionally set `GROQ_MODEL` there; the default is `openai/gpt-oss-120b`. Requests run only after a staff member clicks an AI action and confirms. Feedback sends only review text/type/rating (up to 30 reviews, 500 characters each); menu suggestions send item name/category; report summaries send aggregate metrics only; chat drafts send up to eight recent messages with email addresses and phone numbers redacted. Stored customer names, IDs, and order IDs are excluded, but message text may itself contain personal details. Without a configured key, the endpoint reports how to configure it; other app features continue to work.
 
 ## Folder structure
 ```
 src/main/java/tableturn/Main.java       web server + REST API
-src/main/java/tableturn/Store.java      saari logic, validation, save/load, login
+src/main/java/tableturn/Store.java      application facade, shared model state and persistence
+src/main/java/tableturn/*Service.java   extracted customer, feedback, menu, reporting and payment workflows
 src/main/java/tableturn/Customer.java   customer account (hashed password)
 src/main/java/tableturn/Json.java       chhota JSON parser/writer
 web/jsqr.js                   QR scanner library (jsQR, Apache-2.0, license: web/jsqr-LICENSE.txt)

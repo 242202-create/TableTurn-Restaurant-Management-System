@@ -4,6 +4,9 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -157,7 +160,14 @@ public class StoreCoverageTest {
         Path file = folder.getRoot().toPath().resolve("tableturn.json");
         Store store = new Store("coverage", file, false);
         store.load();
-        assertThrows(ApiException.class, () -> store.normPhone("123"));
+        assertEquals("03001234567", Store.normPhone("+92 300 1234567"));
+        assertThrows(ApiException.class, () -> Store.normPhone("123"));
+        assertThrows(ApiException.class, () -> store.resetCustomerPassword(999));
+        assertThrows(ApiException.class,
+                () -> Store.resetRestaurantAdmin("missing-restaurant", "owner", "newpass123"));
+        assertThrows(ApiException.class, () -> store.menuImage(999));
+        assertThrows(ApiException.class, store::logoImage);
+        assertThrows(ApiException.class, store::pamphletImage);
         assertThrows(ApiException.class, () -> store.addStaff(Map.of(
                 "username", "x", "role", "ADMIN", "password", "short")));
         assertThrows(ApiException.class, () -> store.updateSettings(Map.of(
@@ -170,6 +180,19 @@ public class StoreCoverageTest {
         assertEquals(1, restored.menuList().size());
         assertTrue(restored.config().containsKey("restaurantName"));
         assertTrue(restored.eta().containsKey("minutes"));
+    }
+
+    @Test
+    public void serviceGeneratedIdsRemainUniqueUnderConcurrentAccess() {
+        Store store = store();
+        Set<Integer> menuIds = IntStream.range(0, 1000).parallel()
+                .mapToObj(index -> store.nextMenuIdForService())
+                .collect(Collectors.toSet());
+        Set<Integer> customerIds = IntStream.range(0, 1000).parallel()
+                .mapToObj(index -> store.nextCustomerIdForService())
+                .collect(Collectors.toSet());
+        assertEquals(1000, menuIds.size());
+        assertEquals(1000, customerIds.size());
     }
 
     @Test

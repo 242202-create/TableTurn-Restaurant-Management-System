@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MenuService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">TableTurn</a> &gt; <a href="index.source.html" class="el_package">tableturn</a> &gt; <span class="el_source">MenuService.java</span></div><h1>MenuService.java</h1><pre class="source lang-java linenums">package tableturn;
+
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Coordinates menu and image operations.
+ */
+final class MenuService {
+    private final Store store;
+
+<span class="fc" id="L14">    MenuService(Store store) {</span>
+<span class="fc" id="L15">        this.store = store;</span>
+<span class="fc" id="L16">    }</span>
+
+    List&lt;Object&gt; menuList() {
+<span class="fc" id="L19">        List&lt;Object&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L20" title="All 2 branches covered.">        for (MenuItem item : store.menuRecords()) {</span>
+<span class="fc" id="L21">            result.add(item.toMap());</span>
+<span class="fc" id="L22">        }</span>
+<span class="fc" id="L23">        return result;</span>
+    }
+
+    Map&lt;String, Object&gt; addMenu(Map&lt;String, Object&gt; input) {
+<span class="fc" id="L27">        MenuItem item = new MenuItem();</span>
+<span class="fc" id="L28">        fillMenu(item, input);</span>
+<span class="fc" id="L29">        item.id = store.nextMenuIdForService();</span>
+<span class="fc" id="L30">        store.menuRecords().add(item);</span>
+<span class="fc" id="L31">        store.persistForService();</span>
+<span class="fc" id="L32">        return item.toMap();</span>
+    }
+
+    Map&lt;String, Object&gt; updateMenu(int id, Map&lt;String, Object&gt; input) {
+<span class="fc" id="L36">        MenuItem item = store.findMenuForService(id);</span>
+<span class="pc bpc" id="L37" title="1 of 2 branches missed.">        if (item == null) {</span>
+<span class="nc" id="L38">            throw new ApiException(404, &quot;Menu item not found&quot;);</span>
+        }
+<span class="fc" id="L40">        fillMenu(item, input);</span>
+<span class="fc" id="L41">        store.persistForService();</span>
+<span class="fc" id="L42">        return item.toMap();</span>
+    }
+
+    Map&lt;String, Object&gt; setAvailability(int id, boolean available) {
+<span class="fc" id="L46">        MenuItem item = store.findMenuForService(id);</span>
+<span class="pc bpc" id="L47" title="1 of 2 branches missed.">        if (item == null) {</span>
+<span class="nc" id="L48">            throw new ApiException(404, &quot;Menu item not found&quot;);</span>
+        }
+<span class="fc" id="L50">        item.available = available;</span>
+<span class="fc" id="L51">        store.persistForService();</span>
+<span class="fc" id="L52">        return item.toMap();</span>
+    }
+
+    void deleteMenu(int id) {
+<span class="fc" id="L56">        MenuItem item = store.findMenuForService(id);</span>
+<span class="pc bpc" id="L57" title="1 of 2 branches missed.">        if (item == null) {</span>
+<span class="nc" id="L58">            throw new ApiException(404, &quot;Menu item not found&quot;);</span>
+        }
+<span class="fc" id="L60">        store.menuRecords().remove(item);</span>
+<span class="fc" id="L61">        store.persistForService();</span>
+<span class="fc" id="L62">    }</span>
+
+    Object[] menuImage(int id) {
+<span class="fc" id="L65">        MenuItem item = store.findMenuForService(id);</span>
+<span class="pc bpc" id="L66" title="1 of 2 branches missed.">        if (item == null) {</span>
+<span class="fc" id="L67">            throw new ApiException(404, &quot;No image&quot;);</span>
+        }
+<span class="nc" id="L69">        return decodeImage(item.image);</span>
+    }
+
+    Object[] logoImage() {
+<span class="nc" id="L73">        return decodeImage(store.logoForService());</span>
+    }
+
+    Object[] pamphletImage() {
+<span class="nc" id="L77">        return decodeImage(store.pamphletForService());</span>
+    }
+
+    private void fillMenu(MenuItem item, Map&lt;String, Object&gt; input) {
+<span class="fc" id="L81">        String name = store.cleanForService(input.get(&quot;name&quot;), 60);</span>
+<span class="fc" id="L82">        String category = store.cleanForService(input.get(&quot;category&quot;), 30);</span>
+<span class="fc" id="L83">        double price = Json.n(input.get(&quot;price&quot;));</span>
+<span class="pc bpc" id="L84" title="1 of 2 branches missed.">        if (name.isEmpty()) {</span>
+<span class="nc" id="L85">            throw new ApiException(400, &quot;Item name is required&quot;);</span>
+        }
+<span class="pc bpc" id="L87" title="2 of 4 branches missed.">        if (!(price &gt;= 0 &amp;&amp; price &lt;= 1_000_000)) {</span>
+<span class="nc" id="L88">            throw new ApiException(400, &quot;Enter a valid price&quot;);</span>
+        }
+<span class="fc" id="L90">        item.name = name;</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">        item.category = category.isEmpty() ? &quot;General&quot; : category;</span>
+<span class="fc" id="L92">        item.price = Math.round(price * 100.0) / 100.0;</span>
+<span class="fc" id="L93">        item.description = store.cleanForService(input.get(&quot;description&quot;), 200);</span>
+<span class="fc" id="L94">        String icon = store.cleanForService(input.get(&quot;icon&quot;), 8);</span>
+<span class="pc bpc" id="L95" title="1 of 2 branches missed.">        item.icon = icon.isEmpty() ? &quot;🍽️&quot; : icon;</span>
+<span class="fc bfc" id="L96" title="All 2 branches covered.">        item.available = !input.containsKey(&quot;available&quot;)</span>
+<span class="pc bpc" id="L97" title="1 of 2 branches missed.">                || Json.b(input.get(&quot;available&quot;));</span>
+<span class="pc bpc" id="L98" title="1 of 2 branches missed.">        if (input.containsKey(&quot;image&quot;)) {</span>
+<span class="nc" id="L99">            item.image = checkImage(Json.s(input.get(&quot;image&quot;)), 700_000);</span>
+        }
+<span class="fc" id="L101">    }</span>
+
+    static String checkImage(String value, int maxLength) {
+<span class="nc" id="L104">        String image = value.trim();</span>
+<span class="nc bnc" id="L105" title="All 2 branches missed.">        if (image.isEmpty()) {</span>
+<span class="nc" id="L106">            return &quot;&quot;;</span>
+        }
+<span class="nc bnc" id="L108" title="All 2 branches missed.">        if (!image.matches(</span>
+                &quot;(?s)data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+&quot;)
+<span class="nc bnc" id="L110" title="All 2 branches missed.">                || image.length() &gt; maxLength) {</span>
+<span class="nc" id="L111">            throw new ApiException(400,</span>
+                    &quot;Image must be a small PNG, JPG or WEBP picture&quot;);
+        }
+<span class="nc" id="L114">        return image;</span>
+    }
+
+    private static Object[] decodeImage(String image) {
+<span class="pc bpc" id="L118" title="1 of 2 branches missed.">        if (image.isEmpty()) {</span>
+<span class="fc" id="L119">            throw new ApiException(404, &quot;No image&quot;);</span>
+        }
+<span class="nc" id="L121">        int comma = image.indexOf(',');</span>
+<span class="nc" id="L122">        int semicolon = image.indexOf(';');</span>
+<span class="nc" id="L123">        return new Object[]{</span>
+<span class="nc" id="L124">            image.substring(5, semicolon),</span>
+<span class="nc" id="L125">            Base64.getDecoder().decode(image.substring(comma + 1))</span>
+        };
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

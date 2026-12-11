@@ -111,7 +111,7 @@ public final class Json {
 <span class="pc bpc" id="L111" title="1 of 2 branches missed.">            if (s.startsWith(&quot;null&quot;, i)) { i += 4; return null; }</span>
 <span class="fc" id="L112">            int st = i;</span>
 <span class="pc bpc" id="L113" title="1 of 4 branches missed.">            while (i &lt; s.length() &amp;&amp; &quot;+-0123456789.eE&quot;.indexOf(s.charAt(i)) &gt;= 0) i++;</span>
-<span class="pc bpc" id="L114" title="1 of 2 branches missed.">            if (st == i) throw new IllegalArgumentException(&quot;Bad JSON&quot;);</span>
+<span class="fc bfc" id="L114" title="All 2 branches covered.">            if (st == i) throw new IllegalArgumentException(&quot;Bad JSON&quot;);</span>
 <span class="fc" id="L115">            return Double.parseDouble(s.substring(st, i));</span>
         }
 
@@ -122,18 +122,18 @@ public final class Json {
             while (true) {
 <span class="fc" id="L123">                char c = s.charAt(i++);</span>
 <span class="fc bfc" id="L124" title="All 2 branches covered.">                if (c == '&quot;') break;</span>
-<span class="pc bpc" id="L125" title="1 of 2 branches missed.">                if (c == '\\') {</span>
-<span class="nc" id="L126">                    char e = s.charAt(i++);</span>
-<span class="nc bnc" id="L127" title="All 7 branches missed.">                    switch (e) {</span>
+<span class="fc bfc" id="L125" title="All 2 branches covered.">                if (c == '\\') {</span>
+<span class="fc" id="L126">                    char e = s.charAt(i++);</span>
+<span class="pc bpc" id="L127" title="6 of 7 branches missed.">                    switch (e) {</span>
 <span class="nc" id="L128">                        case 'n': b.append('\n'); break;</span>
 <span class="nc" id="L129">                        case 't': b.append('\t'); break;</span>
 <span class="nc" id="L130">                        case 'r': b.append('\r'); break;</span>
 <span class="nc" id="L131">                        case 'b': b.append('\b'); break;</span>
 <span class="nc" id="L132">                        case 'f': b.append('\f'); break;</span>
 <span class="nc" id="L133">                        case 'u': b.append((char) Integer.parseInt(s.substring(i, i + 4), 16)); i += 4; break;</span>
-<span class="nc" id="L134">                        default: b.append(e);</span>
+<span class="fc" id="L134">                        default: b.append(e);</span>
                     }
-<span class="pc" id="L136">                } else b.append(c);</span>
+<span class="fc" id="L136">                } else b.append(c);</span>
 <span class="fc" id="L137">            }</span>
 <span class="fc" id="L138">            return b.toString();</span>
         }
@@ -185,8 +185,8 @@ public final class Json {
     private static void q(String s, StringBuilder b) {
 <span class="fc" id="L186">        b.append('&quot;');</span>
 <span class="fc bfc" id="L187" title="All 2 branches covered.">        for (char c : s.toCharArray()) {</span>
-<span class="pc bpc" id="L188" title="5 of 6 branches missed.">            switch (c) {</span>
-<span class="nc" id="L189">                case '&quot;': b.append(&quot;\\\&quot;&quot;); break;</span>
+<span class="pc bpc" id="L188" title="4 of 6 branches missed.">            switch (c) {</span>
+<span class="fc" id="L189">                case '&quot;': b.append(&quot;\\\&quot;&quot;); break;</span>
 <span class="nc" id="L190">                case '\\': b.append(&quot;\\\\&quot;); break;</span>
 <span class="nc" id="L191">                case '\n': b.append(&quot;\\n&quot;); break;</span>
 <span class="nc" id="L192">                case '\r': b.append(&quot;\\r&quot;); break;</span>

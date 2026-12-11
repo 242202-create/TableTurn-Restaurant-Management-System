@@ -104,6 +104,10 @@
           <div><label for="mIcon">Icon (emoji)</label><input id="mIcon" maxlength="8" placeholder="🍛"></div>
         </div>
         <label for="mDesc">Description</label><input id="mDesc" maxlength="200">
+        <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">
+          <button type="button" class="btn sm sec" id="mDescAi">Suggest description with AI</button>
+          <span id="mDescAiStatus" class="small muted" aria-live="polite"></span>
+        </div>
         <label for="mImg">Food photo (optional)</label>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
           <img id="mImgPrev" class="hide" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:50%">
@@ -173,7 +177,8 @@
     <section id="t_reports" class="hide"><div class="card"><h3>Sales and operations report</h3>
       <div class="two"><div><label for="reportFrom">From date</label><input id="reportFrom" type="date"></div><div><label for="reportTo">To date</label><input id="reportTo" type="date"></div></div>
       <div class="chips"><button type="button" class="chip" id="reportToday">Today</button><button type="button" class="chip" id="reportWeek">Last 7 days</button><button type="button" class="chip" id="reportAll">All time</button></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button class="btn sm" id="reportApply">Apply filters</button><button class="btn sm sec" id="reportCsv">⬇ CSV</button><button class="btn sm sec" onclick="print()">🖨️ Print / PDF</button></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button class="btn sm" id="reportApply">Apply filters</button><button class="btn sm sec" id="reportCsv">⬇ CSV</button><button class="btn sm sec" onclick="print()">🖨️ Print / PDF</button><button class="btn sm sec" id="reportAi">AI report insights</button></div>
+      <div id="reportAiResult" class="msg info hide" aria-live="polite"></div>
       <div id="reportData">Loading...</div></div></section>
 
     <!-- Owner payment management -->
@@ -214,7 +219,7 @@
     </section>
 
     <section id="t_feedback" class="hide">
-      <div class="card"><h3>Restaurant feedback and ratings</h3><div class="small muted">Feedback is restaurant-specific. Kitchen staff see food and kitchen feedback; other staff only see their assigned department. Admin and managers can review all feedback.</div><div id="feedbackRows"></div></div>
+      <div class="card"><div class="row"><h3>Restaurant feedback and ratings</h3><button class="btn sm sec hide" id="feedbackInsightsButton">AI feedback summary</button></div><div class="small muted">Feedback is restaurant-specific. Kitchen staff see food and kitchen feedback; other staff only see their assigned department. Admin and managers can review all feedback.</div><div id="feedbackInsightsResult" class="msg info hide" aria-live="polite"></div><div id="feedbackRows"></div></div>
     </section>
     <section id="t_chats" class="hide">
       <div class="card"><h3>Customer conversations</h3><div class="small muted">Conversations are limited to this restaurant and filtered by staff role. Refreshes automatically while this tab is open.</div><div id="staffChatRows"></div></div>
@@ -298,7 +303,12 @@ let cfg = {}, orders = [], menu = [], tab = null, selOrder = null, editId = null
 
 async function api(path, method = 'GET', body) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), path.startsWith('events?') ? 25000 : 12000);
+  const isAiRequest = path === 'staff/feedback/insights'
+    || path.startsWith('admin/reports/insights')
+    || path === 'admin/menu/description'
+    || /staff\/chats\/[^/]+\/draft$/.test(path);
+  const timeout = setTimeout(() => controller.abort(),
+    path.startsWith('events?') || isAiRequest ? 25000 : 12000);
   let r;
   try {
     r = await fetch('/api/' + path, {method, headers: {'Content-Type': 'application/json', ...(rq ? {'X-Restaurant': RID} : {}), ...(token ? {Authorization: 'Bearer ' + token} : {})}, body: body ? JSON.stringify(body) : undefined, signal: controller.signal});
@@ -588,6 +598,19 @@ $('#saveItem').onclick = async () => {
     toast(editId ? 'Item updated' : 'Item added'); resetForm(); loadMenu();
   } catch (e) { $('#menuErr').textContent = e.message; $('#menuErr').classList.remove('hide'); }
 };
+$('#mDescAi').onclick = async () => {
+  const name = $('#mName').value.trim(), category = $('#mCat').value.trim();
+  if (!name) { toast('Enter the menu item name first'); return; }
+  if (!confirm('Send this item name and category to Groq to suggest a description?')) return;
+  const button = $('#mDescAi'), status = $('#mDescAiStatus');
+  button.disabled = true; status.textContent = 'Generating suggestion…';
+  try {
+    const result = await api('admin/menu/description', 'POST', {name, category});
+    $('#mDesc').value = result.description;
+    status.textContent = `Suggested by ${result.model}; review it, then save the item.`;
+  } catch (e) { status.textContent = e.message; }
+  finally { button.disabled = false; }
+};
 
 // ---------- QR codes ----------
 function qrImg(text) { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createDataURL(6, 2); }
@@ -792,6 +815,25 @@ async function loadPayments() {
 async function loadFeedback() {
   try {
     const list = await api('staff/feedback');
+    const insightsButton = $('#feedbackInsightsButton');
+    insightsButton.classList.toggle('hide', !['ADMIN', 'OWNER'].includes(role));
+    insightsButton.onclick = async () => {
+      if (!confirm('Send up to 30 feedback reviews (text, type and rating only) to Groq for summarization?')) {
+        return;
+      }
+      insightsButton.disabled = true;
+      const result = $('#feedbackInsightsResult');
+      result.classList.remove('hide');
+      result.textContent = 'Summarizing feedback…';
+      try {
+        const insight = await api('staff/feedback/insights', 'POST', {});
+        result.textContent = `${insight.summary} (${insight.reviewCount} reviews · ${insight.model})`;
+      } catch (e) {
+        result.textContent = e.message;
+      } finally {
+        insightsButton.disabled = false;
+      }
+    };
     $('#feedbackRows').innerHTML = list.length ? list.map(f => `<div class="card">
       <div class="row"><b>${esc(f.restaurant)} · ${esc(f.type)}${f.itemName ? ' · '+esc(f.itemName) : ''}</b><span><span class="pill ${esc(f.status||'OPEN')}">${esc(f.status||'OPEN')}</span> <span class="pill">${esc(f.rating)}/5 ★</span></span></div>
       <div class="small muted">Order #${f.orderId} · ${esc(f.customerName)}${f.department ? ' · '+esc(f.department) : ''}${f.target ? ' · '+esc(f.target) : ''} · ${new Date(f.createdAt).toLocaleString()}</div>
@@ -826,12 +868,23 @@ async function loadStaffChats() {
       <div class="row"><b>${esc(c.id)} · ${esc(c.customerName)}${c.orderId ? ' · Order #'+c.orderId : ''}</b><span class="pill">${esc(c.department)}</span></div>
       <div class="small muted">${new Date(c.updatedAt||c.createdAt).toLocaleString()}</div>
       <div>${(c.messages||[]).map(m => `<p class="msg ${m.role==='CUSTOMER'?'info':'good'}"><b>${esc(m.sender)}:</b> ${esc(m.text)} <span class="small">${new Date(m.createdAt).toLocaleTimeString()}</span></p>`).join('')}</div>
-      <div class="two"><input id="chatReply-${esc(c.id)}" maxlength="2000" placeholder="Write a reply"><button class="btn sm" data-chat-reply="${esc(c.id)}">Send reply</button></div>
+      <div class="two"><input id="chatReply-${esc(c.id)}" maxlength="2000" placeholder="Write a reply"><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm sec" data-chat-draft="${esc(c.id)}">AI draft</button><button class="btn sm" data-chat-reply="${esc(c.id)}">Send reply</button></div></div>
       </div>`).join('') : '<p class="muted">No customer conversations yet.</p>';
     $('#staffChatRows').querySelectorAll('[data-chat-reply]').forEach(b => b.onclick = async () => {
       const input = document.getElementById('chatReply-' + b.dataset.chatReply);
       try { await api(`chat/${encodeURIComponent(b.dataset.chatReply)}/messages`, 'POST', {message:input.value}); toast('Reply sent'); loadStaffChats(); }
       catch (e) { toast(e.message); }
+    });
+    $('#staffChatRows').querySelectorAll('[data-chat-draft]').forEach(b => b.onclick = async () => {
+      if (!confirm('Send up to the last 8 chat messages to Groq for a reply draft? Email addresses and phone numbers are removed, but message text may contain other personal details. The draft will not be sent automatically.')) return;
+      const input = document.getElementById('chatReply-' + b.dataset.chatDraft);
+      b.disabled = true;
+      try {
+        const result = await api(`staff/chats/${encodeURIComponent(b.dataset.chatDraft)}/draft`, 'POST', {});
+        input.value = result.draft;
+        toast(`Draft ready (${result.model}); review before sending`);
+      } catch (e) { toast(e.message); }
+      finally { b.disabled = false; }
     });
   } catch (e) { $('#staffChatRows').innerHTML = `<p class="msg err">${esc(e.message)}</p>`; }
 }
@@ -855,7 +908,23 @@ $('#saveMerchant').onclick = async () => {
   } catch(e){toast(e.message);}
 };
 // ---------- settings ----------
+function reportQueryString() {
+  const from = $('#reportFrom') ? $('#reportFrom').value : '';
+  const to = $('#reportTo') ? $('#reportTo').value : '';
+  return (from || to) ? '?' + (from ? 'from=' + encodeURIComponent(from) : '')
+    + (to ? (from ? '&' : '') + 'to=' + encodeURIComponent(to) : '') : '';
+}
 if ($('#reportApply')) $('#reportApply').onclick = loadReports;
+if ($('#reportAi')) $('#reportAi').onclick = async () => {
+  if (!confirm('Send aggregate sales and operations metrics (no customer records) to Groq for an AI summary?')) return;
+  const button = $('#reportAi'), result = $('#reportAiResult');
+  button.disabled = true; result.classList.remove('hide'); result.textContent = 'Analyzing report…';
+  try {
+    const insight = await api('admin/reports/insights' + reportQueryString(), 'POST', {});
+    result.textContent = `${insight.summary} (${insight.model})`;
+  } catch (e) { result.textContent = e.message; }
+  finally { button.disabled = false; }
+};
 if ($('#reportToday')) $('#reportToday').onclick = () => {
   const d = new Date().toISOString().slice(0,10); $('#reportFrom').value=d; $('#reportTo').value=d; loadReports();
 };
@@ -866,10 +935,7 @@ if ($('#reportWeek')) $('#reportWeek').onclick = () => {
 if ($('#reportAll')) $('#reportAll').onclick = () => { $('#reportFrom').value=''; $('#reportTo').value=''; loadReports(); };
 async function loadReports() {
   try {
-    const from = $('#reportFrom') ? $('#reportFrom').value : '';
-    const to = $('#reportTo') ? $('#reportTo').value : '';
-    const query = (from || to) ? '?' + (from ? 'from=' + encodeURIComponent(from) : '') + (to ? (from ? '&' : '') + 'to=' + encodeURIComponent(to) : '') : '';
-    const r = await api('admin/reports' + query);
+    const r = await api('admin/reports' + reportQueryString());
     $('#reportData').innerHTML = `
       <div class="grid"><div class="card"><b>Orders</b><div>${r.totalOrders}</div></div>
       <div class="card"><b>Completed</b><div>${r.completed}</div></div>

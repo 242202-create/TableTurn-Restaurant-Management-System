@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.NetworkInterface;
@@ -253,6 +254,10 @@ public class Main {
                 if (get && p.length == 2 && p[1].equals("feedback")) {
                     return s.feedbackList(auth(ex, "OWNER", "ADMIN", "MANAGER", "KITCHEN", "SUPPORT", "STAFF", "WAITER", "DELIVERY", "CASHIER"));
                 }
+                if (post && p.length == 3 && p[1].equals("feedback") && p[2].equals("insights")) {
+                    auth(ex, "OWNER", "ADMIN");
+                    return s.feedbackInsights();
+                }
                 if (post && p.length == 4 && p[1].equals("feedback") && p[3].equals("reply")) {
                     Store.Session se = auth(ex, "OWNER", "ADMIN", "MANAGER", "KITCHEN", "SUPPORT", "STAFF", "WAITER", "DELIVERY", "CASHIER");
                     return s.replyFeedback(p[2], Json.s(body(ex).get("reply")), se);
@@ -263,6 +268,11 @@ public class Main {
                 }
                 if (get && p.length == 2 && p[1].equals("chats"))
                     return s.listChats(auth(ex, "OWNER", "ADMIN", "MANAGER", "KITCHEN", "SUPPORT", "STAFF", "WAITER", "DELIVERY", "CASHIER"));
+                if (post && p.length == 4 && p[1].equals("chats") && p[3].equals("draft")) {
+                    Store.Session se = auth(ex, "OWNER", "ADMIN", "MANAGER", "KITCHEN",
+                            "SUPPORT", "STAFF", "WAITER", "DELIVERY", "CASHIER");
+                    return s.chatReplyDraft(p[2], se);
+                }
                 if (post && p.length == 4 && p[1].equals("orders") && p[3].equals("status")) {
                     Store.Session se = auth(ex, "ADMIN", "KITCHEN", "MANAGER");
                     return s.setStatus(id(p[2]), Json.s(body(ex).get("status")), se.role());
@@ -301,6 +311,11 @@ public class Main {
                     auth(ex, "ADMIN", "MANAGER");
                     return s.reports(query(ex));
                 }
+                if (post && p.length == 3 && p[1].equals("reports")
+                        && p[2].equals("insights")) {
+                    auth(ex, "ADMIN", "MANAGER");
+                    return s.reportInsights(query(ex));
+                }
                 if (post && p.length == 2 && p[1].equals("refunds")) {
                     Store.Session se = auth(ex, "ADMIN", "MANAGER");
                     Map<String, Object> b = body(ex);
@@ -308,6 +323,11 @@ public class Main {
                 }
                 auth(ex, "ADMIN");
                 if (p.length >= 2 && p[1].equals("menu")) {
+                    if (post && p.length == 3 && p[2].equals("description")) {
+                        Map<String, Object> b = body(ex);
+                        return s.suggestMenuDescription(
+                                Json.s(b.get("name")), Json.s(b.get("category")));
+                    }
                     if (post && p.length == 2) return s.addMenu(body(ex));
                     if (put && p.length == 3) return s.updateMenu(id(p[2]), body(ex));
                     if (del && p.length == 3) { s.deleteMenu(id(p[2])); return Map.of("ok", true); }
@@ -423,18 +443,35 @@ public class Main {
 
     // ------------------------------------------------------------------
     static void staticFile(HttpExchange ex, String path) throws IOException {
+        staticFile(ex, path, WEB);
+    }
+
+    static void staticFile(HttpExchange ex, String path, Path webRoot) throws IOException {
         if (!ex.getRequestMethod().equals("GET")) {
             send(ex, 405, "text/plain; charset=utf-8",
                     "Method not allowed".getBytes(StandardCharsets.UTF_8));
             return;
         }
         if (path.equals("/")) path = "/index.html";
-        Path f = WEB.resolve(path.substring(1)).normalize();
-        if (!f.startsWith(WEB) || !Files.isRegularFile(f)) {
+        Path root = webRoot.toAbsolutePath().normalize();
+        Path f = root.resolve(path.substring(1)).normalize();
+        if (!f.startsWith(root)) {
             send(ex, 404, "text/plain; charset=utf-8", "404 - Page not found".getBytes(StandardCharsets.UTF_8));
             return;
         }
-        send(ex, 200, contentType(f), Files.readAllBytes(f));
+        if (Files.isRegularFile(f)) {
+            send(ex, 200, contentType(f), Files.readAllBytes(f));
+            return;
+        }
+        String resourcePath = "/web/" + root.relativize(f).toString().replace('\\', '/');
+        try (InputStream resource = Main.class.getResourceAsStream(resourcePath)) {
+            if (resource == null) {
+                send(ex, 404, "text/plain; charset=utf-8",
+                        "404 - Page not found".getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            send(ex, 200, contentType(f), resource.readAllBytes());
+        }
     }
 
     private static String contentType(Path file) {
