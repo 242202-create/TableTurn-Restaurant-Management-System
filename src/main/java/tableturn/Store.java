@@ -1214,23 +1214,7 @@ public final class Store {
     public synchronized Map<String, Object> setStatus(int id, String next, String role) {
         Order o = findOrder(id);
         if (o == null) throw new ApiException(404, "Order not found");
-        next = next.toUpperCase();
-        if (next.equals("CANCELLED")) {
-            if (!role.equals("ADMIN")) throw new ApiException(403, "Only admin can cancel an order");
-            if (!o.status.equals("PENDING")) throw new ApiException(400, "Only pending orders can be cancelled");
-            if (o.paymentStatus.equals("PAID")) throw new ApiException(400, "A paid order cannot be cancelled");
-        } else {
-            OrderState current = OrderState.from(o.status);
-            OrderState requested = OrderState.from(next);
-            if (!current.canTransitionTo(requested))
-                throw new ApiException(400, "Order is " + o.status + "; it cannot move to " + next);
-            if (next.equals("COMPLETED") && o.type.equals("PARCEL")
-                    && !o.paymentStatus.equals("PAID")) {
-                throw new ApiException(400, "Parcel cannot be marked picked up until its payment is confirmed.");
-            }
-        }
-        o.status = next;
-        o.updatedAt = System.currentTimeMillis();
+        OrderWorkflow.apply(o, next, role, System.currentTimeMillis());
         save();
         return o.toMap();
     }
