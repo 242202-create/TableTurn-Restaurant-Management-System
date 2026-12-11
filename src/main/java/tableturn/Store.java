@@ -8,9 +8,7 @@ import java.security.SecureRandom;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import javax.crypto.Mac;
-import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.SecretKeySpec;
-import javax.crypto.spec.PBEKeySpec;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -257,7 +255,8 @@ public final class Store {
             Map<String, Object> a = findStaff(u);
             ok = false;
             if (a != null) {
-                String h = pbkdf2(pass, unhex(Json.s(a.get("salt"))));
+                String h = AccountSecurity.hashPassword(pass,
+                        AccountSecurity.decodeHex(Json.s(a.get("salt"))));
                 ok = MessageDigest.isEqual(h.getBytes(StandardCharsets.UTF_8), Json.s(a.get("hash")).getBytes(StandardCharsets.UTF_8));
                 role = Json.s(a.get("role"));
             }
@@ -298,9 +297,9 @@ public final class Store {
         if (!u.matches("[a-z0-9_.]{3,20}")) throw new ApiException(400, "Username: 3-20 letters, numbers, dot or underscore");
         if (!List.of("OWNER", "ADMIN", "KITCHEN", "MANAGER", "CASHIER", "SUPPORT", "STAFF", "WAITER", "DELIVERY").contains(role))
             throw new ApiException(400, "Select OWNER, ADMIN, KITCHEN, MANAGER, CASHIER, SUPPORT, STAFF, WAITER or DELIVERY");
-        checkPassword(pass);
+        AccountSecurity.validatePassword(pass);
         byte[] salt = randomBytes(16);
-        String h = pbkdf2(pass, salt);
+        String h = AccountSecurity.hashPassword(pass, salt);
         synchronized (this) {
             if (users.containsKey(u) || findStaff(u) != null) throw new ApiException(409, "This username already exists");
             Map<String, Object> a = new LinkedHashMap<>();
@@ -312,9 +311,9 @@ public final class Store {
     }
 
     public Map<String, Object> setStaffPassword(String u, String pass) {
-        checkPassword(pass);
+        AccountSecurity.validatePassword(pass);
         byte[] salt = randomBytes(16);
-        String h = pbkdf2(pass, salt);
+        String h = AccountSecurity.hashPassword(pass, salt);
         synchronized (this) {
             Map<String, Object> a = findStaff(u);
             if (a == null) throw new ApiException(404, "Staff account not found (built-in accounts use the server password settings)");
@@ -337,21 +336,6 @@ public final class Store {
     // ===================== customer accounts =====================
     private static final long CUSTOMER_SESSION_MS = 30L * 24 * 3600_000;
 
-    private static String pbkdf2(String pass, byte[] salt) {
-        try {
-            SecretKeyFactory f = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
-            return hex(f.generateSecret(new PBEKeySpec(pass.toCharArray(), salt, 120_000, 256)).getEncoded());
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
-    private static byte[] unhex(String h) {
-        byte[] b = new byte[h.length() / 2];
-        for (int i = 0; i < b.length; i++) b[i] = (byte) Integer.parseInt(h.substring(2 * i, 2 * i + 2), 16);
-        return b;
-    }
-
     /** 03001234567, +92 300 1234567, 923001234567 all become 03001234567. */
     /**
      * Normalizes a phone number into the account lookup format.
@@ -360,16 +344,7 @@ public final class Store {
      * @return normalized digits
      */
     public static String normPhone(String raw) {
-        String d = raw.replaceAll("\\D", "");
-        if (d.startsWith("92") && d.length() == 12) d = "0" + d.substring(2);
-        if (d.length() == 10 && d.startsWith("3")) d = "0" + d;
-        if (!d.matches("03\\d{9}")) throw new ApiException(400, "Enter a valid mobile number like 03001234567");
-        return d;
-    }
-
-    private static void checkPassword(String p) {
-        if (p.length() < 6) throw new ApiException(400, "Password must be at least 6 characters");
-        if (p.length() > 64) throw new ApiException(400, "Password is too long (max 64)");
+        return AccountSecurity.normalizePhone(raw);
     }
 
     private Customer findCustomerByPhone(String phone) {
@@ -401,8 +376,8 @@ public final class Store {
         String name = clean(in.get("name"), 40);
         String pass = Json.s(in.get("password"));
         if (name.length() < 2) throw new ApiException(400, "Please enter your name");
-        String phone = normPhone(Json.s(in.get("phone")));
-        checkPassword(pass);
+        String phone = AccountSecurity.normalizePhone(Json.s(in.get("phone")));
+        AccountSecurity.validatePassword(pass);
 
         synchronized (this) {
             guard("signup-ip:" + ip);
@@ -412,7 +387,7 @@ public final class Store {
         }
         byte[] salt = new byte[16];
         rnd.nextBytes(salt);
-        String h = pbkdf2(pass, salt); // slow on purpose, done outside the lock
+        String h = AccountSecurity.hashPassword(pass, salt); // slow on purpose, done outside the lock
 
         synchronized (this) {
             if (findCustomerByPhone(phone) != null)
@@ -441,7 +416,7 @@ public final class Store {
      */
     public Map<String, Object> customerLogin(String phoneRaw, String pass, String ip) {
         String phone;
-        try { phone = normPhone(phoneRaw); } catch (ApiException e) { throw new ApiException(401, "Wrong mobile number or password"); }
+        try { phone = AccountSecurity.normalizePhone(phoneRaw); } catch (ApiException e) { throw new ApiException(401, "Wrong mobile number or password"); }
         String k1 = "cust-ip:" + ip + ":" + phone, k2 = "cust-phone:" + phone;
         Customer c;
         synchronized (this) {
@@ -449,8 +424,8 @@ public final class Store {
             c = findCustomerByPhone(phone);
         }
         // always do the slow hash so that timing does not reveal whether the number is registered
-        byte[] salt = c != null ? unhex(c.salt) : new byte[16];
-        String h = pbkdf2(pass, salt);
+        byte[] salt = c != null ? AccountSecurity.decodeHex(c.salt) : new byte[16];
+        String h = AccountSecurity.hashPassword(pass, salt);
         synchronized (this) {
             boolean ok = c != null && MessageDigest.isEqual(h.getBytes(StandardCharsets.UTF_8), c.hash.getBytes(StandardCharsets.UTF_8));
             if (!ok) {
@@ -472,17 +447,17 @@ public final class Store {
     }
 
     public Map<String, Object> changePassword(Session se, String oldPass, String newPass) {
-        checkPassword(newPass);
+        AccountSecurity.validatePassword(newPass);
         Customer c;
         synchronized (this) {
             c = findCustomer(Integer.parseInt(se.user()));
             if (c == null) throw new ApiException(401, "Account not found, please login again");
             guard("chg:" + c.id);
         }
-        String h = pbkdf2(oldPass, unhex(c.salt));
+        String h = AccountSecurity.hashPassword(oldPass, AccountSecurity.decodeHex(c.salt));
         byte[] salt = new byte[16];
         rnd.nextBytes(salt);
-        String nh = pbkdf2(newPass, salt);
+        String nh = AccountSecurity.hashPassword(newPass, salt);
         synchronized (this) {
             if (!MessageDigest.isEqual(h.getBytes(StandardCharsets.UTF_8), c.hash.getBytes(StandardCharsets.UTF_8))) {
                 fail("chg:" + c.id, 5, 15 * 60_000L, 5 * 60_000L);
@@ -766,7 +741,7 @@ public final class Store {
         String temp = randomText(8);
         byte[] salt = new byte[16];
         rnd.nextBytes(salt);
-        String h = pbkdf2(temp, salt);
+        String h = AccountSecurity.hashPassword(temp, salt);
         synchronized (this) {
             Customer c = findCustomer(id);
             if (c == null) throw new ApiException(404, "Customer not found");
