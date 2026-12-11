@@ -54,6 +54,7 @@ public final class Store {
     private final Map<String, String> merchantSettings = new LinkedHashMap<>();
     private final Map<String, String> environmentMerchantSettings = new LinkedHashMap<>();
     private final Map<String, Object> externalPaymentLocks = new HashMap<>();
+    private final AutoSaveService autoSaveService = new AutoSaveService(this::save);
     private long changeRevision;
     private final Set<ChangeObserver> changeObservers = Collections.newSetFromMap(new IdentityHashMap<>());
 
@@ -195,6 +196,20 @@ public final class Store {
     }
 
     public synchronized void logout(String token) { sessions.remove(token); }
+
+    /**
+     * Starts background persistence flushes for the application lifecycle.
+     */
+    public void startAutoSave() {
+        autoSaveService.start();
+    }
+
+    /**
+     * Stops background persistence flushes.
+     */
+    public void stopAutoSave() {
+        autoSaveService.close();
+    }
 
     public synchronized long awaitChange(long since, long waitMillis) throws InterruptedException {
         long deadline = System.currentTimeMillis() + waitMillis;

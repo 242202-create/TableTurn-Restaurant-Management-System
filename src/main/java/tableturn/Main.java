@@ -39,6 +39,8 @@ public class Main {
         int port = args.length > 0 ? Integer.parseInt(args[0]) : envPort != null && !envPort.isBlank() ? Integer.parseInt(envPort.trim()) : 8080;
         Store.I.load();
         Store.loadAll();
+        Store.I.startAutoSave();
+        Runtime.getRuntime().addShutdownHook(new Thread(Store.I::stopAutoSave, "tableturn-autosave-shutdown"));
         HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
         server.createContext("/", Main::handle);
         server.setExecutor(Executors.newCachedThreadPool());
