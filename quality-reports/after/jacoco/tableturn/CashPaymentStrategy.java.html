@@ -2,10 +2,14 @@
 
 /** Strategy implementation for cash settlement. */
 <span class="fc" id="L4">public final class CashPaymentStrategy implements PaymentStrategy {</span>
+    private static final double MAX_CASH_AMOUNT = 10_000_000;
+    private static final double MONEY_TOLERANCE = 0.0001;
+    private static final double CENTS_FACTOR = 100.0;
+
     /** {@inheritDoc} */
     @Override
     public boolean supports(Order order) {
-<span class="pc bpc" id="L8" title="2 of 4 branches missed.">        return order != null &amp;&amp; &quot;CASH&quot;.equals(order.paymentMethod);</span>
+<span class="pc bpc" id="L12" title="2 of 4 branches missed.">        return order != null &amp;&amp; &quot;CASH&quot;.equals(order.paymentMethod);</span>
     }
 
     /**
@@ -18,19 +22,19 @@
      */
     @Override
     public Order settle(Order order, double amount) {
-<span class="pc bpc" id="L21" title="1 of 2 branches missed.">        if (order == null) throw new ValidationException(&quot;Order is required&quot;);</span>
-<span class="fc bfc" id="L22" title="All 2 branches covered.">        if (order.status.equals(&quot;CANCELLED&quot;)) throw new ValidationException(&quot;This order is cancelled&quot;);</span>
-<span class="fc bfc" id="L23" title="All 2 branches covered.">        if (order.paymentStatus.equals(&quot;PAID&quot;)) throw new ValidationException(&quot;This bill is already paid&quot;);</span>
-<span class="pc bpc" id="L24" title="1 of 2 branches missed.">        if (!supports(order)) throw new ValidationException(&quot;Use the selected payment method to settle this order&quot;);</span>
-<span class="pc bpc" id="L25" title="2 of 4 branches missed.">        if (Double.isNaN(amount) || amount &gt; 10_000_000)</span>
-<span class="nc" id="L26">            throw new ValidationException(&quot;Enter the cash amount received&quot;);</span>
-<span class="fc bfc" id="L27" title="All 2 branches covered.">        if (amount + 0.0001 &lt; order.total)</span>
-<span class="fc" id="L28">            throw new ValidationException(&quot;Cash received is less than the bill total&quot;);</span>
-<span class="fc" id="L29">        order.cashReceived = Math.round(amount * 100.0) / 100.0;</span>
-<span class="fc" id="L30">        order.change = Math.round((amount - order.total) * 100.0) / 100.0;</span>
-<span class="fc" id="L31">        order.paymentStatus = &quot;PAID&quot;;</span>
-<span class="fc" id="L32">        order.paidAt = order.updatedAt = System.currentTimeMillis();</span>
-<span class="fc" id="L33">        return order;</span>
+<span class="pc bpc" id="L25" title="1 of 2 branches missed.">        if (order == null) throw new ValidationException(&quot;Order is required&quot;);</span>
+<span class="fc bfc" id="L26" title="All 2 branches covered.">        if (order.status.equals(&quot;CANCELLED&quot;)) throw new ValidationException(&quot;This order is cancelled&quot;);</span>
+<span class="fc bfc" id="L27" title="All 2 branches covered.">        if (order.paymentStatus.equals(&quot;PAID&quot;)) throw new ValidationException(&quot;This bill is already paid&quot;);</span>
+<span class="pc bpc" id="L28" title="1 of 2 branches missed.">        if (!supports(order)) throw new ValidationException(&quot;Use the selected payment method to settle this order&quot;);</span>
+<span class="pc bpc" id="L29" title="2 of 4 branches missed.">        if (Double.isNaN(amount) || amount &gt; MAX_CASH_AMOUNT)</span>
+<span class="nc" id="L30">            throw new ValidationException(&quot;Enter the cash amount received&quot;);</span>
+<span class="fc bfc" id="L31" title="All 2 branches covered.">        if (amount + MONEY_TOLERANCE &lt; order.total)</span>
+<span class="fc" id="L32">            throw new ValidationException(&quot;Cash received is less than the bill total&quot;);</span>
+<span class="fc" id="L33">        order.cashReceived = Math.round(amount * CENTS_FACTOR) / CENTS_FACTOR;</span>
+<span class="fc" id="L34">        order.change = Math.round((amount - order.total) * CENTS_FACTOR) / CENTS_FACTOR;</span>
+<span class="fc" id="L35">        order.paymentStatus = &quot;PAID&quot;;</span>
+<span class="fc" id="L36">        order.paidAt = order.updatedAt = System.currentTimeMillis();</span>
+<span class="fc" id="L37">        return order;</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

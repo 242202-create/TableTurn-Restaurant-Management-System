@@ -5,8 +5,8 @@
 | Check | Result |
 |---|---:|
 | Maven build | BUILD SUCCESS |
-| JUnit | 60 passed, 0 failures, 0 errors |
-| Whole-project line coverage | 70.51% (1,695 / 2,404 lines) |
+| JUnit | 61 passed, 0 failures, 0 errors |
+| Whole-project line coverage | 70.60% (1,700 / 2,408 lines) |
 | JaCoCo quality gate | Passed at 70% |
 | Checkstyle | 0 violations |
 | PMD | 0 violations |
@@ -21,6 +21,7 @@
 - Added `OrderFactory` and `PaymentStrategyFactory` creational patterns.
 - Extracted `OrderWorkflow` and `AccountSecurity` from `Store`.
 - Added daemon background autosave with synchronized persistence and shutdown hook.
+- Added named constants for Store limits and CashPaymentStrategy arithmetic.
 - Added explicit preconditions, postconditions and order invariants.
 - Added Strategy, State, Observer and Facade/MVC structure.
 - Extracted duplicate Stripe request handling into a shared `send()` helper.
@@ -30,10 +31,11 @@
 
 ## Testing evidence
 
-- 60 JUnit tests cover domain, persistence, Store workflows, HTTP routes, Stripe verification,
+- 61 JUnit tests cover domain, persistence, Store workflows, HTTP routes, Stripe verification,
   MVC controller behavior and boundary/error cases.
 - `PublicApiDocumentationTest` audits all public method Javadocs.
 - `SourceHygieneTest` rejects stdout logging and unfinished source markers.
+- `UnusedCodeAuditTest` rejects private methods with no call or method-reference.
 - Test-first evidence:
   - `54f0954` added a failing order-invariant test.
   - `f35b838` implemented the invariant and made the test pass.
@@ -48,7 +50,7 @@
 | SpotBugs | 49 | 0 |
 | CPD duplicate blocks | 1 | 0 |
 | Longest Store method | 130 lines | 62 lines |
-| Whole-project line coverage | 29.5% | 70.51% |
+| Whole-project line coverage | 29.5% | 70.60% |
 | Javadoc warnings | 66 | 0 |
 
 Reports are stored under `quality-reports/after/`.
@@ -66,7 +68,7 @@ The following evidence is stored under `assignment-evidence/screenshots/`:
 - CPD report
 
 The detailed report is
-`TableTurn_Assignment_3_Report_Final.docx`.
+`TableTurn_Assignment_3_Report_Ultimate_v2.docx`.
 
 ## External items requiring user/system access
 

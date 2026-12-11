@@ -17,6 +17,15 @@ import java.util.logging.Logger;
  * Data is kept in memory and saved to data/tableturn.json after every change.
  */
 public final class Store {
+    private static final int MAX_SESSIONS = 2_000;
+    private static final int MAX_AUDIT_LOGS = 5_000;
+    private static final int MAX_STAFF_ORDERS = 300;
+    private static final int MAX_CUSTOMER_ORDERS = 50;
+    private static final int MAX_TABLES = 100;
+    private static final int MAX_PREPARATION_MINUTES = 180;
+    private static final int MAX_ETA_MINUTES = 240;
+    private static final long ONE_DAY_MILLIS = 86_400_000L;
+
     private static final Logger LOGGER = Logger.getLogger(Store.class.getName());
     /** true when running on a hosting service (hosting services always set PORT). */
     public static final boolean HOSTED = System.getenv("PORT") != null;
@@ -183,7 +192,7 @@ public final class Store {
     }
 
     private void pruneSessions() {
-        if (sessions.size() < 2000) return;
+        if (sessions.size() < MAX_SESSIONS) return;
         long now = System.currentTimeMillis();
         sessions.values().removeIf(x -> x.exp() < now);
     }
@@ -550,7 +559,7 @@ public final class Store {
     public synchronized List<Object> customerOrders(Session se) {
         int cid = Integer.parseInt(se.user());
         List<Object> l = new ArrayList<>();
-        for (int i = orders.size() - 1; i >= 0 && l.size() < 50; i--)
+        for (int i = orders.size() - 1; i >= 0 && l.size() < MAX_CUSTOMER_ORDERS; i--)
             if (orders.get(i).customerId == cid) l.add(orders.get(i).toMap());
         return l;
     }
@@ -1151,7 +1160,8 @@ public final class Store {
         String name = clean(in.get("restaurantName"), 50);
         double t = Json.n(in.get("tables")), tax = Json.n(in.get("taxPercent"));
         if (name.isEmpty()) throw new ApiException(400, "Restaurant name is required");
-        if (!(t >= 1 && t <= 100) || t != Math.floor(t)) throw new ApiException(400, "Tables must be 1 to 100");
+        if (!(t >= 1 && t <= MAX_TABLES) || t != Math.floor(t))
+            throw new ApiException(400, "Tables must be 1 to 100");
         if (!(tax >= 0 && tax <= 30)) throw new ApiException(400, "Tax must be between 0 and 30");
         restaurantName = name;
         tables = (int) t;
@@ -1170,7 +1180,8 @@ public final class Store {
         if (in.containsKey("pamphlet")) pamphlet = checkImage(Json.s(in.get("pamphlet")), 1_400_000);
         if (in.containsKey("prepMinutes")) {
             double pm = Json.n(in.get("prepMinutes"));
-            if (!(pm >= 1 && pm <= 180) || pm != Math.floor(pm)) throw new ApiException(400, "Preparation time must be 1 to 180 minutes");
+            if (!(pm >= 1 && pm <= MAX_PREPARATION_MINUTES) || pm != Math.floor(pm))
+                throw new ApiException(400, "Preparation time must be 1 to 180 minutes");
             prepMinutes = (int) pm;
         }
         if (in.containsKey("openingHours")) openingHours = clean(in.get("openingHours"), 120);
@@ -1265,7 +1276,8 @@ public final class Store {
         Order o = findOrder(id);
         if (o == null) throw new ApiException(404, "Order not found");
         if (!(o.status.equals("PENDING") || o.status.equals("PREPARING"))) throw new ApiException(400, "Time can only be changed while the order is being prepared");
-        if (!(minutes >= 1 && minutes <= 240) || minutes != Math.floor(minutes)) throw new ApiException(400, "Minutes must be 1 to 240");
+        if (!(minutes >= 1 && minutes <= MAX_ETA_MINUTES) || minutes != Math.floor(minutes))
+            throw new ApiException(400, "Minutes must be 1 to 240");
         o.etaMinutes = (int) minutes;
         o.readyBy = System.currentTimeMillis() + (long) minutes * 60_000L;
         o.updatedAt = System.currentTimeMillis();
@@ -1417,7 +1429,8 @@ public final class Store {
      */
     public synchronized List<Object> staffOrders() {
         List<Object> l = new ArrayList<>();
-        for (int i = orders.size() - 1; i >= 0 && l.size() < 300; i--) l.add(orders.get(i).toMap());
+        for (int i = orders.size() - 1; i >= 0 && l.size() < MAX_STAFF_ORDERS; i--)
+            l.add(orders.get(i).toMap());
         return l;
     }
 
@@ -1960,7 +1973,7 @@ public final class Store {
     public synchronized Map<String, Object> paymentOverview() {
         double revenue = 0, cash = 0, card = 0, jazz = 0, easypaisa = 0, online = 0, refunds = 0;
         int paid = 0, pending = 0, failed = 0;
-        long day = 86_400_000L, now = System.currentTimeMillis();
+        long day = ONE_DAY_MILLIS, now = System.currentTimeMillis();
         double today = 0, week = 0, month = 0;
         for (Order o : orders) {
             if (o.paymentStatus.equals("PAID") || o.paymentStatus.equals("PARTIALLY_REFUNDED") || o.paymentStatus.equals("REFUNDED")) {
@@ -2243,7 +2256,7 @@ public final class Store {
         row.put("actor", actor); row.put("action", action); row.put("target", target);
         row.put("details", details); row.put("createdAt", System.currentTimeMillis());
         auditLogs.add(row);
-        while (auditLogs.size() > 5000) auditLogs.remove(0);
+        while (auditLogs.size() > MAX_AUDIT_LOGS) auditLogs.remove(0);
     }
     /**
      * Returns audit log entries.
