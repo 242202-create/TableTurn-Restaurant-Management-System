@@ -16,6 +16,12 @@ jobs:
           cache: maven
       - name: Build and test
         run: mvn --batch-mode clean verify
+      - name: Verify executable JAR manifest
+        shell: bash
+        run: |
+          test -f target/tableturn-1.0.0.jar
+          jar tf target/tableturn-1.0.0.jar | grep -q '^META-INF/MANIFEST.MF$'
+          unzip -p target/tableturn-1.0.0.jar META-INF/MANIFEST.MF | grep -q '^Main-Class: tableturn.Main'
       - name: Upload executable JAR
         uses: actions/upload-artifact@v4
         with:

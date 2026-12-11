@@ -1,0 +1,2111 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Store.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">TableTurn</a> &gt; <a href="index.source.html" class="el_package">tableturn</a> &gt; <span class="el_source">Store.java</span></div><h1>Store.java</h1><pre class="source lang-java linenums">package tableturn;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.nio.file.*;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import javax.crypto.Mac;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.SecretKeySpec;
+import javax.crypto.spec.PBEKeySpec;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+/**
+ * All business logic + data storage.
+ * Data is kept in memory and saved to data/tableturn.json after every change.
+ */
+public final class Store {
+<span class="fc" id="L22">    private static final Logger LOGGER = Logger.getLogger(Store.class.getName());</span>
+    /** true when running on a hosting service (hosting services always set PORT). */
+<span class="pc bpc" id="L24" title="1 of 2 branches missed.">    public static final boolean HOSTED = System.getenv(&quot;PORT&quot;) != null;</span>
+    // HOSTED must be declared before I, because the constructor below reads it.
+<span class="fc" id="L26">    private static final Map&lt;String, Store&gt; REG = new LinkedHashMap&lt;&gt;();   // extra restaurants (slug -&gt; store)</span>
+<span class="fc" id="L27">    public static final Store I = new Store(&quot;default&quot;, Paths.get(env(&quot;TT_DATA_DIR&quot;, &quot;data&quot;), &quot;tableturn.json&quot;), true);</span>
+
+    /** Authenticated actor and session expiration data. */
+<span class="fc" id="L30">    public record Session(String user, String role, long exp) {}</span>
+
+    /** Restaurant URL slug. */
+    public final String slug;
+    private final Path file;
+    private final boolean isDefault;
+<span class="fc" id="L36">    private final List&lt;MenuItem&gt; menu = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L37">    private final List&lt;Order&gt; orders = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L38">    private final List&lt;Customer&gt; customers = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L39">    private final List&lt;Map&lt;String, Object&gt;&gt; staffAcc = new ArrayList&lt;&gt;(); // extra staff accounts made by admin: username, role, salt, hash</span>
+<span class="fc" id="L40">    private int nextMenuId = 1, nextOrderId = 1001, nextCustomerId = 1;</span>
+<span class="fc" id="L41">    private String restaurantName = &quot;Chaudhary Sweets &amp; Bakers&quot;;</span>
+<span class="fc" id="L42">    private int tables = 10;</span>
+<span class="fc" id="L43">    private double taxPercent = 5;</span>
+<span class="fc" id="L44">    private String tagline = &quot;&quot;, phone = &quot;&quot;, address = &quot;&quot;, website = &quot;&quot;, currency = &quot;Rs&quot;, logo = &quot;&quot;;</span>
+<span class="fc" id="L45">    private String pamphlet = &quot;&quot;;   // picture of the printed menu / pamphlet, shown on top of the digital menu</span>
+<span class="fc" id="L46">    private int prepMinutes = 15;  // normal preparation time of one order (minutes)</span>
+<span class="fc" id="L47">    private String openingHours = &quot;&quot;;</span>
+<span class="fc" id="L48">    private boolean restaurantOpen = true;</span>
+<span class="fc" id="L49">    private String ownerPhone = &quot;&quot;, supportPhone = &quot;&quot;, kitchenPhone = &quot;&quot;, servicePhone = &quot;&quot;;</span>
+<span class="fc" id="L50">    private String tableSecret = &quot;&quot;;   // secret that makes every table's QR code unguessable</span>
+<span class="fc" id="L51">    private final Map&lt;String, Boolean&gt; paymentMethods = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L52">    private final List&lt;Map&lt;String, Object&gt;&gt; refunds = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L53">    private final List&lt;Map&lt;String, Object&gt;&gt; feedback = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L54">    private final List&lt;Map&lt;String, Object&gt;&gt; conversations = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L55">    private final List&lt;Map&lt;String, Object&gt;&gt; auditLogs = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L56">    private final Map&lt;String, String&gt; merchantSettings = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L57">    private final Map&lt;String, String&gt; environmentMerchantSettings = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L58">    private final Map&lt;String, Object&gt; externalPaymentLocks = new HashMap&lt;&gt;();</span>
+    private long changeRevision;
+<span class="fc" id="L60">    private final Set&lt;ChangeObserver&gt; changeObservers = Collections.newSetFromMap(new IdentityHashMap&lt;&gt;());</span>
+
+    // Staff accounts (admin + kitchen). Passwords come from environment variables.
+<span class="fc" id="L63">    private final Map&lt;String, String[]&gt; users = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L64">    private final Map&lt;String, Session&gt; sessions = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L65">    private final SecureRandom rnd = new SecureRandom();</span>
+    /** Lines printed once at startup (passwords are never shown on the website). */
+<span class="fc" id="L67">    public final List&lt;String&gt; startupNotes = new ArrayList&lt;&gt;();</span>
+
+    /**
+     * Creates a restaurant store for production or test use.
+     *
+     * @param slug restaurant slug
+     * @param file JSON persistence file
+     * @param isDefault true for the default platform restaurant
+     */
+<span class="fc" id="L76">    Store(String slug, Path file, boolean isDefault) {</span>
+<span class="fc" id="L77">        this.slug = slug; this.file = file; this.isDefault = isDefault;</span>
+<span class="fc" id="L78">        applyMerchantEnvironment();</span>
+<span class="fc" id="L79">        paymentMethods.put(&quot;CASH&quot;, true);</span>
+<span class="fc" id="L80">        paymentMethods.put(&quot;DEBIT_CARD&quot;, true);</span>
+<span class="fc" id="L81">        paymentMethods.put(&quot;CREDIT_CARD&quot;, true);</span>
+<span class="fc" id="L82">        paymentMethods.put(&quot;JAZZCASH&quot;, false);</span>
+<span class="fc" id="L83">        paymentMethods.put(&quot;EASYPAISA&quot;, false);</span>
+<span class="fc" id="L84">        paymentMethods.put(&quot;ONLINE&quot;, true);</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">        if (!isDefault) return;   // extra restaurants have no built-in accounts: their admin is created by the platform owner</span>
+<span class="fc" id="L86">        String admin = System.getenv(&quot;TT_ADMIN_PASS&quot;), kitchen = System.getenv(&quot;TT_KITCHEN_PASS&quot;);</span>
+<span class="pc bpc" id="L87" title="6 of 8 branches missed.">        boolean haveAdmin = admin != null &amp;&amp; !admin.isBlank(), haveKitchen = kitchen != null &amp;&amp; !kitchen.isBlank();</span>
+<span class="pc bpc" id="L88" title="2 of 4 branches missed.">        if (!haveAdmin) admin = HOSTED ? randomText(12) : &quot;admin123&quot;;</span>
+<span class="pc bpc" id="L89" title="2 of 4 branches missed.">        if (!haveKitchen) kitchen = HOSTED ? randomText(12) : &quot;kitchen123&quot;;</span>
+<span class="fc" id="L90">        users.put(&quot;admin&quot;, new String[]{admin, &quot;ADMIN&quot;});</span>
+<span class="fc" id="L91">        users.put(&quot;kitchen&quot;, new String[]{kitchen, &quot;KITCHEN&quot;});</span>
+<span class="pc bpc" id="L92" title="1 of 2 branches missed.">        if (!HOSTED) {</span>
+<span class="fc" id="L93">            startupNotes.add(&quot;Staff logins (local only): admin / &quot; + admin + &quot;   kitchen / &quot; + kitchen);</span>
+        } else {
+<span class="nc bnc" id="L95" title="All 4 branches missed.">            if (haveAdmin &amp;&amp; haveKitchen) startupNotes.add(&quot;Staff passwords loaded from TT_ADMIN_PASS and TT_KITCHEN_PASS.&quot;);</span>
+            else {
+<span class="nc" id="L97">                startupNotes.add(&quot;WARNING: TT_ADMIN_PASS / TT_KITCHEN_PASS not set. Temporary passwords for THIS run only:&quot;);</span>
+<span class="nc" id="L98">                startupNotes.add(&quot;   admin / &quot; + admin + &quot;     kitchen / &quot; + kitchen);</span>
+<span class="nc" id="L99">                startupNotes.add(&quot;Set both environment variables on your host to keep passwords fixed.&quot;);</span>
+            }
+<span class="nc bnc" id="L101" title="All 4 branches missed.">            if (haveAdmin &amp;&amp; admin.length() &lt; 8) startupNotes.add(&quot;WARNING: admin password is shorter than 8 characters.&quot;);</span>
+        }
+<span class="fc" id="L103">    }</span>
+
+    private static String env(String k, String def) {
+<span class="fc" id="L106">        String v = System.getenv(k);</span>
+<span class="pc bpc" id="L107" title="3 of 4 branches missed.">        return v == null || v.isBlank() ? def : v;</span>
+    }
+
+    private void applyMerchantEnvironment() {
+<span class="fc" id="L111">        Map&lt;String, String&gt; envKeys = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L112">        envKeys.put(&quot;TT_STRIPE_SECRET_KEY&quot;, &quot;STRIPE_SECRET_KEY&quot;);</span>
+<span class="fc" id="L113">        envKeys.put(&quot;TT_STRIPE_WEBHOOK_SECRET&quot;, &quot;STRIPE_WEBHOOK_SECRET&quot;);</span>
+<span class="fc" id="L114">        envKeys.put(&quot;TT_STRIPE_PUBLIC_BASE_URL&quot;, &quot;STRIPE_PUBLIC_BASE_URL&quot;);</span>
+<span class="fc" id="L115">        envKeys.put(&quot;TT_STRIPE_CURRENCY&quot;, &quot;STRIPE_CURRENCY&quot;);</span>
+<span class="fc" id="L116">        envKeys.put(&quot;TT_JAZZCASH_ACCOUNT_NAME&quot;, &quot;JAZZCASH_ACCOUNT_NAME&quot;);</span>
+<span class="fc" id="L117">        envKeys.put(&quot;TT_JAZZCASH_ACCOUNT_NUMBER&quot;, &quot;JAZZCASH_ACCOUNT_NUMBER&quot;);</span>
+<span class="fc" id="L118">        envKeys.put(&quot;TT_JAZZCASH_INSTRUCTIONS&quot;, &quot;JAZZCASH_INSTRUCTIONS&quot;);</span>
+<span class="fc" id="L119">        envKeys.put(&quot;TT_EASYPAISA_ACCOUNT_NAME&quot;, &quot;EASYPAISA_ACCOUNT_NAME&quot;);</span>
+<span class="fc" id="L120">        envKeys.put(&quot;TT_EASYPAISA_ACCOUNT_NUMBER&quot;, &quot;EASYPAISA_ACCOUNT_NUMBER&quot;);</span>
+<span class="fc" id="L121">        envKeys.put(&quot;TT_EASYPAISA_INSTRUCTIONS&quot;, &quot;EASYPAISA_INSTRUCTIONS&quot;);</span>
+<span class="fc bfc" id="L122" title="All 2 branches covered.">        for (Map.Entry&lt;String, String&gt; e : envKeys.entrySet()) {</span>
+<span class="fc" id="L123">            String value = System.getenv(e.getKey());</span>
+<span class="pc bpc" id="L124" title="3 of 4 branches missed.">            if (value != null &amp;&amp; !value.isBlank()) environmentMerchantSettings.put(e.getValue(), value.trim());</span>
+<span class="fc" id="L125">        }</span>
+<span class="fc" id="L126">    }</span>
+
+    private String merchantValue(String key) {
+<span class="pc bpc" id="L129" title="1 of 2 branches missed.">        if (environmentMerchantSettings.containsKey(key)) return environmentMerchantSettings.get(key);</span>
+<span class="fc" id="L130">        return merchantSettings.getOrDefault(key, &quot;&quot;);</span>
+    }
+
+    private String randomText(int n) {
+<span class="nc" id="L134">        String a = &quot;abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789&quot;;</span>
+<span class="nc" id="L135">        StringBuilder b = new StringBuilder();</span>
+<span class="nc bnc" id="L136" title="All 2 branches missed.">        for (int i = 0; i &lt; n; i++) b.append(a.charAt(rnd.nextInt(a.length())));</span>
+<span class="nc" id="L137">        return b.toString();</span>
+    }
+
+    private static String hex(byte[] raw) {
+<span class="fc" id="L141">        StringBuilder t = new StringBuilder();</span>
+<span class="fc bfc" id="L142" title="All 2 branches covered.">        for (byte b : raw) t.append(String.format(&quot;%02x&quot;, b));</span>
+<span class="fc" id="L143">        return t.toString();</span>
+    }
+
+    // ===================== brute-force protection =====================
+    private static final class Attempts { int count; long first, lockUntil; }
+<span class="fc" id="L148">    private final Map&lt;String, Attempts&gt; attempts = new HashMap&lt;&gt;();</span>
+
+    /** Throws 429 if this key is currently locked. */
+    private void guard(String key) {
+<span class="fc" id="L152">        Attempts a = attempts.get(key);</span>
+<span class="fc" id="L153">        long now = System.currentTimeMillis();</span>
+<span class="pc bpc" id="L154" title="1 of 4 branches missed.">        if (a != null &amp;&amp; a.lockUntil &gt; now) {</span>
+<span class="nc" id="L155">            long min = (a.lockUntil - now + 59_999) / 60_000;</span>
+<span class="nc" id="L156">            throw new ApiException(429, &quot;Too many attempts. Please try again in &quot; + min + &quot; minute(s).&quot;);</span>
+        }
+<span class="fc" id="L158">    }</span>
+
+    /** Record one failed attempt; lock the key for lockMs after max failures inside windowMs. */
+    private void fail(String key, int max, long windowMs, long lockMs) {
+<span class="fc" id="L162">        long now = System.currentTimeMillis();</span>
+<span class="pc bpc" id="L163" title="5 of 6 branches missed.">        if (attempts.size() &gt; 5000) attempts.values().removeIf(x -&gt; x.lockUntil &lt; now &amp;&amp; now - x.first &gt; windowMs);</span>
+<span class="fc" id="L164">        Attempts a = attempts.computeIfAbsent(key, k -&gt; new Attempts());</span>
+<span class="pc bpc" id="L165" title="3 of 4 branches missed.">        if (a.count == 0 || now - a.first &gt; windowMs) { a.count = 0; a.first = now; }</span>
+<span class="fc" id="L166">        a.count++;</span>
+<span class="pc bpc" id="L167" title="1 of 2 branches missed.">        if (a.count &gt;= max) { a.lockUntil = now + lockMs; a.count = 0; }</span>
+<span class="fc" id="L168">    }</span>
+
+<span class="fc" id="L170">    private void clearFails(String key) { attempts.remove(key); }</span>
+
+    private synchronized Object externalPaymentLock(String key) {
+<span class="nc" id="L173">        return externalPaymentLocks.computeIfAbsent(key, k -&gt; new Object());</span>
+    }
+
+    // ===================== sessions =====================
+    private String newSession(String user, String role, long lifetimeMs) {
+<span class="fc" id="L178">        pruneSessions();</span>
+<span class="fc" id="L179">        byte[] raw = new byte[24];</span>
+<span class="fc" id="L180">        rnd.nextBytes(raw);</span>
+<span class="fc" id="L181">        String t = hex(raw);</span>
+<span class="fc" id="L182">        sessions.put(t, new Session(user, role, System.currentTimeMillis() + lifetimeMs));</span>
+<span class="fc" id="L183">        return t;</span>
+    }
+
+    private void pruneSessions() {
+<span class="pc bpc" id="L187" title="1 of 2 branches missed.">        if (sessions.size() &lt; 2000) return;</span>
+<span class="nc" id="L188">        long now = System.currentTimeMillis();</span>
+<span class="nc bnc" id="L189" title="All 2 branches missed.">        sessions.values().removeIf(x -&gt; x.exp() &lt; now);</span>
+<span class="nc" id="L190">    }</span>
+
+    public synchronized Session session(String token) {
+<span class="fc" id="L193">        Session s = sessions.get(token);</span>
+<span class="fc bfc" id="L194" title="All 2 branches covered.">        if (s == null) return null;</span>
+<span class="pc bpc" id="L195" title="1 of 2 branches missed.">        if (s.exp() &lt; System.currentTimeMillis()) { sessions.remove(token); return null; }</span>
+<span class="fc" id="L196">        return s;</span>
+    }
+
+<span class="fc" id="L199">    public synchronized void logout(String token) { sessions.remove(token); }</span>
+
+    public synchronized long awaitChange(long since, long waitMillis) throws InterruptedException {
+<span class="fc" id="L202">        long deadline = System.currentTimeMillis() + waitMillis;</span>
+<span class="pc bpc" id="L203" title="3 of 4 branches missed.">        while (changeRevision &lt;= since &amp;&amp; waitMillis &gt; 0) {</span>
+<span class="nc" id="L204">            long remaining = deadline - System.currentTimeMillis();</span>
+<span class="nc bnc" id="L205" title="All 2 branches missed.">            if (remaining &lt;= 0) break;</span>
+<span class="nc" id="L206">            wait(remaining);</span>
+<span class="nc" id="L207">        }</span>
+<span class="fc" id="L208">        return changeRevision;</span>
+    }
+
+    /**
+     * Registers an observer for committed Store state revisions.
+     *
+     * @param observer observer to register
+     */
+    public synchronized void addChangeObserver(ChangeObserver observer) {
+<span class="pc bpc" id="L217" title="1 of 2 branches missed.">        if (observer != null) changeObservers.add(observer);</span>
+<span class="fc" id="L218">    }</span>
+
+    /**
+     * Removes a previously registered change observer.
+     *
+     * @param observer observer to remove
+     */
+    public synchronized void removeChangeObserver(ChangeObserver observer) {
+<span class="fc" id="L226">        changeObservers.remove(observer);</span>
+<span class="fc" id="L227">    }</span>
+
+    private void notifyObservers() {
+<span class="fc" id="L230">        long revision = changeRevision;</span>
+<span class="fc bfc" id="L231" title="All 2 branches covered.">        for (ChangeObserver observer : changeObservers) observer.onChange(revision);</span>
+<span class="fc" id="L232">    }</span>
+
+    /**
+     * Returns unpaid orders using a Java stream pipeline.
+     *
+     * @return unpaid orders newest first
+     */
+    public synchronized List&lt;Order&gt; unpaidOrdersNewestFirst() {
+<span class="fc" id="L240">        return orders.stream()</span>
+<span class="pc bnc" id="L241" title="All 2 branches missed.">                .filter(order -&gt; !&quot;PAID&quot;.equals(order.paymentStatus))</span>
+<span class="pc" id="L242">                .sorted(Comparator.comparingLong((Order order) -&gt; order.createdAt).reversed())</span>
+<span class="fc" id="L243">                .toList();</span>
+    }
+
+    // ===================== staff login =====================
+    public synchronized Map&lt;String, Object&gt; login(String user, String pass, String ip) {
+<span class="fc" id="L248">        String u = user.toLowerCase();</span>
+<span class="fc" id="L249">        String k1 = &quot;staff-ip:&quot; + ip + &quot;:&quot; + u, k2 = &quot;staff-user:&quot; + u;</span>
+<span class="fc" id="L250">        guard(k1); guard(k2);</span>
+<span class="fc" id="L251">        String[] c = users.get(u);</span>
+<span class="fc bfc" id="L252" title="All 2 branches covered.">        String role = c != null ? c[1] : null;</span>
+        boolean ok;
+<span class="fc bfc" id="L254" title="All 2 branches covered.">        if (c != null) {</span>
+<span class="fc" id="L255">            ok = MessageDigest.isEqual(c[0].getBytes(StandardCharsets.UTF_8), pass.getBytes(StandardCharsets.UTF_8));</span>
+        } else {
+<span class="fc" id="L257">            Map&lt;String, Object&gt; a = findStaff(u);</span>
+<span class="fc" id="L258">            ok = false;</span>
+<span class="pc bpc" id="L259" title="1 of 2 branches missed.">            if (a != null) {</span>
+<span class="fc" id="L260">                String h = pbkdf2(pass, unhex(Json.s(a.get(&quot;salt&quot;))));</span>
+<span class="fc" id="L261">                ok = MessageDigest.isEqual(h.getBytes(StandardCharsets.UTF_8), Json.s(a.get(&quot;hash&quot;)).getBytes(StandardCharsets.UTF_8));</span>
+<span class="fc" id="L262">                role = Json.s(a.get(&quot;role&quot;));</span>
+            }
+        }
+<span class="fc bfc" id="L265" title="All 2 branches covered.">        if (!ok) {</span>
+<span class="fc" id="L266">            fail(k1, 5, 15 * 60_000L, 5 * 60_000L);</span>
+<span class="fc" id="L267">            fail(k2, 25, 15 * 60_000L, 5 * 60_000L);</span>
+<span class="fc" id="L268">            throw new ApiException(401, &quot;Wrong username or password&quot;);</span>
+        }
+<span class="fc" id="L270">        clearFails(k1);</span>
+<span class="fc" id="L271">        Map&lt;String, Object&gt; m = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L272">        m.put(&quot;token&quot;, newSession(u, role, 12L * 3600_000));</span>
+<span class="fc" id="L273">        m.put(&quot;user&quot;, u);</span>
+<span class="fc" id="L274">        m.put(&quot;role&quot;, role);</span>
+<span class="fc" id="L275">        return m;</span>
+    }
+
+    // ===================== staff accounts (made by admin) =====================
+    private Map&lt;String, Object&gt; findStaff(String u) {
+<span class="pc bpc" id="L280" title="1 of 4 branches missed.">        for (Map&lt;String, Object&gt; a : staffAcc) if (Json.s(a.get(&quot;username&quot;)).equals(u)) return a;</span>
+<span class="fc" id="L281">        return null;</span>
+    }
+
+    /** Returns staff accounts for the administrator screen without credentials. */
+    public synchronized List&lt;Object&gt; adminStaff() {
+<span class="fc" id="L286">        List&lt;Object&gt; l = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L287" title="All 2 branches covered.">        for (Map.Entry&lt;String, String[]&gt; e : users.entrySet())</span>
+<span class="fc" id="L288">            l.add(new LinkedHashMap&lt;&gt;(Map.of(&quot;username&quot;, e.getKey(), &quot;role&quot;, e.getValue()[1], &quot;builtIn&quot;, true)));</span>
+<span class="fc bfc" id="L289" title="All 2 branches covered.">        for (Map&lt;String, Object&gt; a : staffAcc)</span>
+<span class="fc" id="L290">            l.add(new LinkedHashMap&lt;&gt;(Map.of(&quot;username&quot;, a.get(&quot;username&quot;), &quot;role&quot;, a.get(&quot;role&quot;), &quot;builtIn&quot;, false)));</span>
+<span class="fc" id="L291">        return l;</span>
+    }
+
+    public Map&lt;String, Object&gt; addStaff(Map&lt;String, Object&gt; in) {
+<span class="fc" id="L295">        String u = Json.s(in.get(&quot;username&quot;)).trim().toLowerCase();</span>
+<span class="fc" id="L296">        String role = Json.s(in.get(&quot;role&quot;)).toUpperCase();</span>
+<span class="fc" id="L297">        String pass = Json.s(in.get(&quot;password&quot;));</span>
+<span class="fc bfc" id="L298" title="All 2 branches covered.">        if (!u.matches(&quot;[a-z0-9_.]{3,20}&quot;)) throw new ApiException(400, &quot;Username: 3-20 letters, numbers, dot or underscore&quot;);</span>
+<span class="pc bpc" id="L299" title="1 of 2 branches missed.">        if (!List.of(&quot;OWNER&quot;, &quot;ADMIN&quot;, &quot;KITCHEN&quot;, &quot;MANAGER&quot;, &quot;CASHIER&quot;, &quot;SUPPORT&quot;, &quot;STAFF&quot;, &quot;WAITER&quot;, &quot;DELIVERY&quot;).contains(role))</span>
+<span class="nc" id="L300">            throw new ApiException(400, &quot;Select OWNER, ADMIN, KITCHEN, MANAGER, CASHIER, SUPPORT, STAFF, WAITER or DELIVERY&quot;);</span>
+<span class="fc" id="L301">        checkPassword(pass);</span>
+<span class="fc" id="L302">        byte[] salt = randomBytes(16);</span>
+<span class="fc" id="L303">        String h = pbkdf2(pass, salt);</span>
+<span class="fc" id="L304">        synchronized (this) {</span>
+<span class="pc bpc" id="L305" title="2 of 4 branches missed.">            if (users.containsKey(u) || findStaff(u) != null) throw new ApiException(409, &quot;This username already exists&quot;);</span>
+<span class="fc" id="L306">            Map&lt;String, Object&gt; a = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L307">            a.put(&quot;username&quot;, u); a.put(&quot;role&quot;, role); a.put(&quot;salt&quot;, hex(salt)); a.put(&quot;hash&quot;, h);</span>
+<span class="fc" id="L308">            staffAcc.add(a);</span>
+<span class="fc" id="L309">            save();</span>
+<span class="fc" id="L310">            return Map.of(&quot;username&quot;, u, &quot;role&quot;, role);</span>
+        }
+    }
+
+    public Map&lt;String, Object&gt; setStaffPassword(String u, String pass) {
+<span class="fc" id="L315">        checkPassword(pass);</span>
+<span class="fc" id="L316">        byte[] salt = randomBytes(16);</span>
+<span class="fc" id="L317">        String h = pbkdf2(pass, salt);</span>
+<span class="fc" id="L318">        synchronized (this) {</span>
+<span class="fc" id="L319">            Map&lt;String, Object&gt; a = findStaff(u);</span>
+<span class="pc bpc" id="L320" title="1 of 2 branches missed.">            if (a == null) throw new ApiException(404, &quot;Staff account not found (built-in accounts use the server password settings)&quot;);</span>
+<span class="fc" id="L321">            a.put(&quot;salt&quot;, hex(salt)); a.put(&quot;hash&quot;, h);</span>
+<span class="pc bpc" id="L322" title="1 of 4 branches missed.">            sessions.values().removeIf(x -&gt; x.user().equals(u) &amp;&amp; !x.role().equals(&quot;CUSTOMER&quot;));</span>
+<span class="fc" id="L323">            save();</span>
+<span class="fc" id="L324">            return Map.of(&quot;ok&quot;, true);</span>
+        }
+    }
+
+    public synchronized Map&lt;String, Object&gt; deleteStaff(String u) {
+<span class="fc" id="L329">        Map&lt;String, Object&gt; a = findStaff(u);</span>
+<span class="pc bpc" id="L330" title="1 of 2 branches missed.">        if (a == null) throw new ApiException(404, &quot;Staff account not found (built-in accounts cannot be deleted)&quot;);</span>
+<span class="fc" id="L331">        staffAcc.remove(a);</span>
+<span class="pc bpc" id="L332" title="3 of 4 branches missed.">        sessions.values().removeIf(x -&gt; x.user().equals(u) &amp;&amp; !x.role().equals(&quot;CUSTOMER&quot;));</span>
+<span class="fc" id="L333">        save();</span>
+<span class="fc" id="L334">        return Map.of(&quot;ok&quot;, true);</span>
+    }
+
+    // ===================== customer accounts =====================
+    private static final long CUSTOMER_SESSION_MS = 30L * 24 * 3600_000;
+
+    private static String pbkdf2(String pass, byte[] salt) {
+        try {
+<span class="fc" id="L342">            SecretKeyFactory f = SecretKeyFactory.getInstance(&quot;PBKDF2WithHmacSHA256&quot;);</span>
+<span class="fc" id="L343">            return hex(f.generateSecret(new PBEKeySpec(pass.toCharArray(), salt, 120_000, 256)).getEncoded());</span>
+<span class="nc" id="L344">        } catch (Exception e) {</span>
+<span class="nc" id="L345">            throw new IllegalStateException(e);</span>
+        }
+    }
+
+    private static byte[] unhex(String h) {
+<span class="fc" id="L350">        byte[] b = new byte[h.length() / 2];</span>
+<span class="fc bfc" id="L351" title="All 2 branches covered.">        for (int i = 0; i &lt; b.length; i++) b[i] = (byte) Integer.parseInt(h.substring(2 * i, 2 * i + 2), 16);</span>
+<span class="fc" id="L352">        return b;</span>
+    }
+
+    /** 03001234567, +92 300 1234567, 923001234567 all become 03001234567. */
+    /**
+     * Normalizes a phone number into the account lookup format.
+     *
+     * @param raw supplied phone number
+     * @return normalized digits
+     */
+    public static String normPhone(String raw) {
+<span class="fc" id="L363">        String d = raw.replaceAll(&quot;\\D&quot;, &quot;&quot;);</span>
+<span class="pc bpc" id="L364" title="1 of 4 branches missed.">        if (d.startsWith(&quot;92&quot;) &amp;&amp; d.length() == 12) d = &quot;0&quot; + d.substring(2);</span>
+<span class="pc bpc" id="L365" title="3 of 4 branches missed.">        if (d.length() == 10 &amp;&amp; d.startsWith(&quot;3&quot;)) d = &quot;0&quot; + d;</span>
+<span class="fc bfc" id="L366" title="All 2 branches covered.">        if (!d.matches(&quot;03\\d{9}&quot;)) throw new ApiException(400, &quot;Enter a valid mobile number like 03001234567&quot;);</span>
+<span class="fc" id="L367">        return d;</span>
+    }
+
+    private static void checkPassword(String p) {
+<span class="pc bpc" id="L371" title="1 of 2 branches missed.">        if (p.length() &lt; 6) throw new ApiException(400, &quot;Password must be at least 6 characters&quot;);</span>
+<span class="pc bpc" id="L372" title="1 of 2 branches missed.">        if (p.length() &gt; 64) throw new ApiException(400, &quot;Password is too long (max 64)&quot;);</span>
+<span class="fc" id="L373">    }</span>
+
+    private Customer findCustomerByPhone(String phone) {
+<span class="fc bfc" id="L376" title="All 4 branches covered.">        for (Customer c : customers) if (c.phone.equals(phone)) return c;</span>
+<span class="fc" id="L377">        return null;</span>
+    }
+
+    private Customer findCustomer(int id) {
+<span class="pc bpc" id="L381" title="1 of 4 branches missed.">        for (Customer c : customers) if (c.id == id) return c;</span>
+<span class="nc" id="L382">        return null;</span>
+    }
+
+    private Map&lt;String, Object&gt; customerSession(Customer c) {
+<span class="fc" id="L386">        Map&lt;String, Object&gt; m = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L387">        m.put(&quot;token&quot;, newSession(String.valueOf(c.id), &quot;CUSTOMER&quot;, CUSTOMER_SESSION_MS));</span>
+<span class="fc" id="L388">        m.put(&quot;customer&quot;, c.toMap());</span>
+<span class="fc" id="L389">        return m;</span>
+    }
+
+    /** New user: create an account and log in immediately. */
+    /**
+     * Creates a customer account and starts an authenticated session.
+     *
+     * @param in validated signup fields
+     * @param ip client address for rate limiting
+     * @return customer session token and safe customer details
+     */
+    public Map&lt;String, Object&gt; signup(Map&lt;String, Object&gt; in, String ip) {
+<span class="fc" id="L401">        String name = clean(in.get(&quot;name&quot;), 40);</span>
+<span class="fc" id="L402">        String pass = Json.s(in.get(&quot;password&quot;));</span>
+<span class="fc bfc" id="L403" title="All 2 branches covered.">        if (name.length() &lt; 2) throw new ApiException(400, &quot;Please enter your name&quot;);</span>
+<span class="fc" id="L404">        String phone = normPhone(Json.s(in.get(&quot;phone&quot;)));</span>
+<span class="fc" id="L405">        checkPassword(pass);</span>
+
+<span class="fc" id="L407">        synchronized (this) {</span>
+<span class="fc" id="L408">            guard(&quot;signup-ip:&quot; + ip);</span>
+<span class="pc bpc" id="L409" title="1 of 2 branches missed.">            if (findCustomerByPhone(phone) != null)</span>
+<span class="nc" id="L410">                throw new ApiException(409, &quot;This mobile number already has an account. Please login.&quot;);</span>
+<span class="fc" id="L411">            fail(&quot;signup-ip:&quot; + ip, 10, 3600_000L, 3600_000L); // max 10 new accounts per hour from one IP</span>
+<span class="fc" id="L412">        }</span>
+<span class="fc" id="L413">        byte[] salt = new byte[16];</span>
+<span class="fc" id="L414">        rnd.nextBytes(salt);</span>
+<span class="fc" id="L415">        String h = pbkdf2(pass, salt); // slow on purpose, done outside the lock</span>
+
+<span class="fc" id="L417">        synchronized (this) {</span>
+<span class="pc bpc" id="L418" title="1 of 2 branches missed.">            if (findCustomerByPhone(phone) != null)</span>
+<span class="nc" id="L419">                throw new ApiException(409, &quot;This mobile number already has an account. Please login.&quot;);</span>
+<span class="fc" id="L420">            Customer c = new Customer();</span>
+<span class="fc" id="L421">            c.id = nextCustomerId++;</span>
+<span class="fc" id="L422">            c.name = name;</span>
+<span class="fc" id="L423">            c.phone = phone;</span>
+<span class="fc" id="L424">            c.salt = hex(salt);</span>
+<span class="fc" id="L425">            c.hash = h;</span>
+<span class="fc" id="L426">            c.createdAt = System.currentTimeMillis();</span>
+<span class="fc" id="L427">            customers.add(c);</span>
+<span class="fc" id="L428">            save();</span>
+<span class="fc" id="L429">            return customerSession(c);</span>
+        }
+    }
+
+    /** Existing user: login directly with mobile number + password. */
+    /**
+     * Authenticates a customer using a phone number and password.
+     *
+     * @param phoneRaw supplied phone number
+     * @param pass account password
+     * @param ip client address for rate limiting
+     * @return customer session token and safe customer details
+     */
+    public Map&lt;String, Object&gt; customerLogin(String phoneRaw, String pass, String ip) {
+        String phone;
+<span class="pc" id="L444">        try { phone = normPhone(phoneRaw); } catch (ApiException e) { throw new ApiException(401, &quot;Wrong mobile number or password&quot;); }</span>
+<span class="fc" id="L445">        String k1 = &quot;cust-ip:&quot; + ip + &quot;:&quot; + phone, k2 = &quot;cust-phone:&quot; + phone;</span>
+        Customer c;
+<span class="fc" id="L447">        synchronized (this) {</span>
+<span class="fc" id="L448">            guard(k1); guard(k2);</span>
+<span class="fc" id="L449">            c = findCustomerByPhone(phone);</span>
+<span class="fc" id="L450">        }</span>
+        // always do the slow hash so that timing does not reveal whether the number is registered
+<span class="pc bpc" id="L452" title="1 of 2 branches missed.">        byte[] salt = c != null ? unhex(c.salt) : new byte[16];</span>
+<span class="fc" id="L453">        String h = pbkdf2(pass, salt);</span>
+<span class="fc" id="L454">        synchronized (this) {</span>
+<span class="pc bpc" id="L455" title="1 of 4 branches missed.">            boolean ok = c != null &amp;&amp; MessageDigest.isEqual(h.getBytes(StandardCharsets.UTF_8), c.hash.getBytes(StandardCharsets.UTF_8));</span>
+<span class="fc bfc" id="L456" title="All 2 branches covered.">            if (!ok) {</span>
+<span class="fc" id="L457">                fail(k1, 5, 15 * 60_000L, 5 * 60_000L);</span>
+<span class="fc" id="L458">                fail(k2, 25, 15 * 60_000L, 5 * 60_000L);</span>
+<span class="fc" id="L459">                throw new ApiException(401, &quot;Wrong mobile number or password&quot;);</span>
+            }
+<span class="fc" id="L461">            clearFails(k1);</span>
+<span class="fc" id="L462">            return customerSession(c);</span>
+        }
+    }
+
+    public synchronized Map&lt;String, Object&gt; customerMe(Session se) {
+<span class="fc" id="L467">        Customer c = findCustomer(Integer.parseInt(se.user()));</span>
+<span class="pc bpc" id="L468" title="1 of 2 branches missed.">        if (c == null) throw new ApiException(401, &quot;Account not found, please login again&quot;);</span>
+<span class="fc" id="L469">        Map&lt;String, Object&gt; m = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L470">        m.put(&quot;customer&quot;, c.toMap());</span>
+<span class="fc" id="L471">        return m;</span>
+    }
+
+    public Map&lt;String, Object&gt; changePassword(Session se, String oldPass, String newPass) {
+<span class="fc" id="L475">        checkPassword(newPass);</span>
+        Customer c;
+<span class="fc" id="L477">        synchronized (this) {</span>
+<span class="fc" id="L478">            c = findCustomer(Integer.parseInt(se.user()));</span>
+<span class="pc bpc" id="L479" title="1 of 2 branches missed.">            if (c == null) throw new ApiException(401, &quot;Account not found, please login again&quot;);</span>
+<span class="fc" id="L480">            guard(&quot;chg:&quot; + c.id);</span>
+<span class="fc" id="L481">        }</span>
+<span class="fc" id="L482">        String h = pbkdf2(oldPass, unhex(c.salt));</span>
+<span class="fc" id="L483">        byte[] salt = new byte[16];</span>
+<span class="fc" id="L484">        rnd.nextBytes(salt);</span>
+<span class="fc" id="L485">        String nh = pbkdf2(newPass, salt);</span>
+<span class="fc" id="L486">        synchronized (this) {</span>
+<span class="pc bpc" id="L487" title="1 of 2 branches missed.">            if (!MessageDigest.isEqual(h.getBytes(StandardCharsets.UTF_8), c.hash.getBytes(StandardCharsets.UTF_8))) {</span>
+<span class="nc" id="L488">                fail(&quot;chg:&quot; + c.id, 5, 15 * 60_000L, 5 * 60_000L);</span>
+<span class="nc" id="L489">                throw new ApiException(400, &quot;Old password is wrong&quot;);</span>
+            }
+<span class="fc" id="L491">            clearFails(&quot;chg:&quot; + c.id);</span>
+<span class="fc" id="L492">            c.salt = hex(salt);</span>
+<span class="fc" id="L493">            c.hash = nh;</span>
+<span class="fc" id="L494">            save();</span>
+<span class="fc" id="L495">            return Map.of(&quot;ok&quot;, true);</span>
+        }
+    }
+
+    public synchronized List&lt;Object&gt; customerOrders(Session se) {
+<span class="fc" id="L500">        int cid = Integer.parseInt(se.user());</span>
+<span class="fc" id="L501">        List&lt;Object&gt; l = new ArrayList&lt;&gt;();</span>
+<span class="pc bpc" id="L502" title="1 of 4 branches missed.">        for (int i = orders.size() - 1; i &gt;= 0 &amp;&amp; l.size() &lt; 50; i--)</span>
+<span class="fc bfc" id="L503" title="All 2 branches covered.">            if (orders.get(i).customerId == cid) l.add(orders.get(i).toMap());</span>
+<span class="fc" id="L504">        return l;</span>
+    }
+
+    public synchronized Map&lt;String, Object&gt; customerRefundRequest(Map&lt;String, Object&gt; in, Session se) {
+<span class="fc" id="L508">        int orderId = (int) Json.n0(in.get(&quot;orderId&quot;));</span>
+<span class="fc" id="L509">        Order order = findOrder(orderId);</span>
+<span class="pc bpc" id="L510" title="2 of 4 branches missed.">        if (order == null || order.customerId != Integer.parseInt(se.user()))</span>
+<span class="nc" id="L511">            throw new ApiException(404, &quot;Order not found&quot;);</span>
+<span class="fc" id="L512">        return requestRefund(orderId, Json.n0(in.get(&quot;amount&quot;)), Json.s(in.get(&quot;reason&quot;)), se.user());</span>
+    }
+
+    public synchronized List&lt;Object&gt; customerRefunds(Session se) {
+<span class="fc" id="L516">        int customerId = Integer.parseInt(se.user());</span>
+<span class="fc" id="L517">        List&lt;Object&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L518" title="All 2 branches covered.">        for (Map&lt;String, Object&gt; refund : refunds) {</span>
+<span class="fc" id="L519">            Order order = findOrder((int) Json.n0(refund.get(&quot;orderId&quot;)));</span>
+<span class="pc bpc" id="L520" title="1 of 4 branches missed.">            if (order != null &amp;&amp; order.customerId == customerId) {</span>
+<span class="fc" id="L521">                Map&lt;String, Object&gt; row = new LinkedHashMap&lt;&gt;(refund);</span>
+<span class="fc" id="L522">                String status = Json.s(row.get(&quot;status&quot;));</span>
+<span class="pc bpc" id="L523" title="1 of 2 branches missed.">                if (status.equals(&quot;REQUESTED&quot;)) row.put(&quot;status&quot;, &quot;PENDING&quot;);</span>
+<span class="pc bpc" id="L524" title="1 of 2 branches missed.">                if (status.equals(&quot;COMPLETED&quot;)) row.put(&quot;status&quot;, &quot;REFUNDED&quot;);</span>
+<span class="pc bpc" id="L525" title="2 of 4 branches missed.">                if (status.equals(&quot;PROCESSING&quot;) || status.equals(&quot;FAILED&quot;)) {</span>
+<span class="nc" id="L526">                    row.put(&quot;processStatus&quot;, status);</span>
+<span class="nc" id="L527">                    row.put(&quot;status&quot;, &quot;APPROVED&quot;);</span>
+                }
+<span class="fc" id="L529">                result.add(row);</span>
+            }
+<span class="fc" id="L531">        }</span>
+<span class="fc" id="L532">        return result;</span>
+    }
+
+    public synchronized List&lt;Object&gt; customerNotifications(Session se) {
+<span class="fc" id="L536">        int customerId = Integer.parseInt(se.user());</span>
+<span class="fc" id="L537">        List&lt;Object&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L538" title="All 2 branches covered.">        for (Map&lt;String, Object&gt; refund : refunds) {</span>
+<span class="fc" id="L539">            Order order = findOrder((int) Json.n0(refund.get(&quot;orderId&quot;)));</span>
+<span class="pc bpc" id="L540" title="2 of 4 branches missed.">            if (order == null || order.customerId != customerId) continue;</span>
+<span class="nc" id="L541">            String status = Json.s(refund.get(&quot;status&quot;));</span>
+<span class="nc bnc" id="L542" title="All 2 branches missed.">            if (List.of(&quot;APPROVED&quot;, &quot;REJECTED&quot;, &quot;REFUNDED&quot;, &quot;COMPLETED&quot;, &quot;PROCESSING&quot;, &quot;FAILED&quot;).contains(status)) {</span>
+<span class="nc" id="L543">                Map&lt;String, Object&gt; n = new LinkedHashMap&lt;&gt;();</span>
+<span class="nc" id="L544">                n.put(&quot;type&quot;, &quot;REFUND&quot;); n.put(&quot;id&quot;, refund.get(&quot;id&quot;)); n.put(&quot;orderId&quot;, order.id);</span>
+<span class="nc bnc" id="L545" title="All 6 branches missed.">                n.put(&quot;status&quot;, status.equals(&quot;COMPLETED&quot;) ? &quot;REFUNDED&quot; : (status.equals(&quot;PROCESSING&quot;) || status.equals(&quot;FAILED&quot;)) ? &quot;APPROVED&quot; : status);</span>
+<span class="nc" id="L546">                n.put(&quot;reason&quot;, refund.getOrDefault(&quot;decisionReason&quot;, &quot;&quot;));</span>
+<span class="nc" id="L547">                n.put(&quot;createdAt&quot;, refund.getOrDefault(&quot;updatedAt&quot;, refund.get(&quot;createdAt&quot;)));</span>
+<span class="nc" id="L548">                result.add(n);</span>
+            }
+<span class="nc" id="L550">        }</span>
+<span class="fc bfc" id="L551" title="All 2 branches covered.">        for (Map&lt;String, Object&gt; row : feedback) {</span>
+<span class="pc bpc" id="L552" title="1 of 4 branches missed.">            if (Json.n0(row.get(&quot;customerId&quot;)) == customerId &amp;&amp; !Json.s(row.get(&quot;reply&quot;)).isEmpty()) {</span>
+<span class="fc" id="L553">                Map&lt;String, Object&gt; n = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L554">                n.put(&quot;type&quot;, &quot;FEEDBACK_REPLY&quot;); n.put(&quot;id&quot;, row.get(&quot;id&quot;)); n.put(&quot;orderId&quot;, row.get(&quot;orderId&quot;));</span>
+<span class="fc" id="L555">                n.put(&quot;reply&quot;, row.get(&quot;reply&quot;)); n.put(&quot;createdAt&quot;, row.getOrDefault(&quot;repliedAt&quot;, row.get(&quot;createdAt&quot;)));</span>
+<span class="fc" id="L556">                result.add(n);</span>
+            }
+<span class="fc" id="L558">        }</span>
+<span class="fc bfc" id="L559" title="All 2 branches covered.">        for (Map&lt;String, Object&gt; conversation : conversations) {</span>
+<span class="fc bfc" id="L560" title="All 2 branches covered.">            if (Json.n0(conversation.get(&quot;customerId&quot;)) != customerId) continue;</span>
+            @SuppressWarnings(&quot;unchecked&quot;)
+<span class="fc" id="L562">            List&lt;Map&lt;String, Object&gt;&gt; messages = (List&lt;Map&lt;String, Object&gt;&gt;) conversation.get(&quot;messages&quot;);</span>
+<span class="pc bpc" id="L563" title="2 of 4 branches missed.">            if (messages == null || messages.isEmpty()) continue;</span>
+<span class="fc" id="L564">            Map&lt;String, Object&gt; last = messages.get(messages.size() - 1);</span>
+<span class="pc bpc" id="L565" title="1 of 2 branches missed.">            if (!&quot;CUSTOMER&quot;.equals(Json.s(last.get(&quot;role&quot;)))) {</span>
+<span class="fc" id="L566">                Map&lt;String, Object&gt; n = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L567">                n.put(&quot;type&quot;, &quot;CHAT&quot;); n.put(&quot;id&quot;, conversation.get(&quot;id&quot;));</span>
+<span class="fc" id="L568">                n.put(&quot;createdAt&quot;, last.get(&quot;createdAt&quot;)); n.put(&quot;message&quot;, last.get(&quot;text&quot;));</span>
+<span class="fc" id="L569">                result.add(n);</span>
+            }
+<span class="fc" id="L571">        }</span>
+<span class="fc" id="L572">        return result;</span>
+    }
+
+    public synchronized Map&lt;String, Object&gt; submitFeedback(Map&lt;String, Object&gt; in, Session se) {
+<span class="fc" id="L576">        int orderId = (int) Json.n0(in.get(&quot;orderId&quot;));</span>
+<span class="fc" id="L577">        Order order = findOrder(orderId);</span>
+<span class="pc bpc" id="L578" title="2 of 4 branches missed.">        if (order == null || order.customerId != Integer.parseInt(se.user()))</span>
+<span class="nc" id="L579">            throw new ApiException(404, &quot;Order not found&quot;);</span>
+<span class="pc bpc" id="L580" title="1 of 2 branches missed.">        if (!List.of(&quot;COMPLETED&quot;, &quot;READY&quot;, &quot;SERVED&quot;).contains(order.status))</span>
+<span class="nc" id="L581">            throw new ApiException(400, &quot;Feedback is available after the order is ready&quot;);</span>
+<span class="fc" id="L582">        String type = Json.s(in.get(&quot;type&quot;)).toUpperCase(Locale.ROOT);</span>
+<span class="pc bpc" id="L583" title="1 of 2 branches missed.">        if (!List.of(&quot;FOOD&quot;, &quot;SERVICE&quot;, &quot;STAFF&quot;).contains(type))</span>
+<span class="nc" id="L584">            throw new ApiException(400, &quot;Feedback type must be FOOD, SERVICE or STAFF&quot;);</span>
+<span class="fc" id="L585">        int itemId = (int) Json.n0(in.get(&quot;itemId&quot;));</span>
+<span class="fc" id="L586">        String itemName = &quot;&quot;;</span>
+<span class="pc bpc" id="L587" title="1 of 2 branches missed.">        if (type.equals(&quot;FOOD&quot;)) {</span>
+<span class="pc bpc" id="L588" title="2 of 4 branches missed.">            for (OrderItem item : order.items) if (item.itemId == itemId) { itemName = item.name; break; }</span>
+<span class="pc bpc" id="L589" title="1 of 2 branches missed.">            if (itemName.isEmpty()) throw new ApiException(400, &quot;You can only review food items from this order&quot;);</span>
+        }
+<span class="fc" id="L591">        String department = clean(in.get(&quot;department&quot;), 40).toUpperCase(Locale.ROOT);</span>
+<span class="pc bpc" id="L592" title="1 of 2 branches missed.">        if (type.equals(&quot;STAFF&quot;) &amp;&amp; !List.of(&quot;OWNER / MANAGEMENT&quot;, &quot;ADMIN / CUSTOMER SUPPORT&quot;, &quot;RESTAURANT STAFF&quot;,</span>
+<span class="nc bnc" id="L593" title="All 2 branches missed.">                &quot;KITCHEN STAFF / CHEF&quot;, &quot;WAITER / SERVING STAFF&quot;, &quot;DELIVERY STAFF&quot;, &quot;CASHIER / BILLING STAFF&quot;).contains(department))</span>
+<span class="nc" id="L594">            throw new ApiException(400, &quot;Select a valid staff or department&quot;);</span>
+<span class="fc bfc" id="L595" title="All 2 branches covered.">        for (Map&lt;String, Object&gt; existing : feedback)</span>
+<span class="pc bpc" id="L596" title="3 of 4 branches missed.">            if (Json.n0(existing.get(&quot;customerId&quot;)) == order.customerId &amp;&amp; Json.n0(existing.get(&quot;orderId&quot;)) == orderId</span>
+<span class="nc bnc" id="L597" title="All 2 branches missed.">                    &amp;&amp; Json.s(existing.get(&quot;type&quot;)).equals(type)</span>
+<span class="nc bnc" id="L598" title="All 4 branches missed.">                    &amp;&amp; (!type.equals(&quot;FOOD&quot;) || Json.n0(existing.get(&quot;itemId&quot;)) == itemId)</span>
+<span class="nc bnc" id="L599" title="All 4 branches missed.">                    &amp;&amp; (!type.equals(&quot;STAFF&quot;) || Json.s(existing.get(&quot;department&quot;)).equals(department)</span>
+<span class="nc bnc" id="L600" title="All 2 branches missed.">                        &amp;&amp; Json.s(existing.get(&quot;target&quot;)).equals(clean(in.get(&quot;target&quot;), 60))))</span>
+<span class="nc" id="L601">                throw new ApiException(409, &quot;You have already submitted this feedback for the order&quot;);</span>
+<span class="fc" id="L602">        int overall = (int) Json.n0(in.get(&quot;rating&quot;));</span>
+<span class="pc bpc" id="L603" title="2 of 4 branches missed.">        if (overall &lt; 1 || overall &gt; 5) throw new ApiException(400, &quot;Rating must be between 1 and 5&quot;);</span>
+<span class="fc" id="L604">        Map&lt;String, Object&gt; row = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L605">        row.put(&quot;id&quot;, &quot;FB-&quot; + (feedback.size() + 1)); row.put(&quot;customerId&quot;, order.customerId);</span>
+<span class="fc" id="L606">        row.put(&quot;customerName&quot;, order.customerName); row.put(&quot;restaurant&quot;, restaurantName);</span>
+<span class="fc" id="L607">        row.put(&quot;orderId&quot;, order.id); row.put(&quot;type&quot;, type); row.put(&quot;itemId&quot;, itemId);</span>
+<span class="fc" id="L608">        row.put(&quot;itemName&quot;, itemName); row.put(&quot;department&quot;, department);</span>
+<span class="fc" id="L609">        row.put(&quot;target&quot;, clean(in.get(&quot;target&quot;), 60)); row.put(&quot;rating&quot;, overall);</span>
+<span class="fc bfc" id="L610" title="All 2 branches covered.">        for (String field : List.of(&quot;quality&quot;, &quot;taste&quot;, &quot;quantity&quot;, &quot;presentation&quot;, &quot;price&quot;)) {</span>
+<span class="pc bpc" id="L611" title="1 of 2 branches missed.">            if (type.equals(&quot;FOOD&quot;)) {</span>
+<span class="fc" id="L612">                int rating = (int) Json.n0(in.get(field));</span>
+<span class="pc bpc" id="L613" title="2 of 4 branches missed.">                if (rating &lt; 1 || rating &gt; 5) throw new ApiException(400, field + &quot; rating must be between 1 and 5&quot;);</span>
+<span class="fc" id="L614">                row.put(field, rating);</span>
+            }
+<span class="fc" id="L616">        }</span>
+<span class="fc" id="L617">        String review = clean(in.get(&quot;review&quot;), 1000);</span>
+<span class="pc bpc" id="L618" title="1 of 2 branches missed.">        if (review.isEmpty()) throw new ApiException(400, &quot;Please enter your review&quot;);</span>
+<span class="fc" id="L619">        row.put(&quot;review&quot;, review); row.put(&quot;reply&quot;, &quot;&quot;); row.put(&quot;status&quot;, &quot;OPEN&quot;);</span>
+<span class="fc" id="L620">        row.put(&quot;createdAt&quot;, System.currentTimeMillis());</span>
+<span class="fc" id="L621">        feedback.add(row);</span>
+<span class="fc" id="L622">        audit(se.user(), &quot;FEEDBACK_SUBMITTED&quot;, row.get(&quot;id&quot;).toString(), Map.of(&quot;orderId&quot;, orderId, &quot;type&quot;, type));</span>
+<span class="fc" id="L623">        save();</span>
+<span class="fc" id="L624">        return row;</span>
+    }
+
+    public synchronized List&lt;Object&gt; feedbackList(Session se) {
+<span class="fc" id="L628">        List&lt;Object&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L629" title="All 2 branches covered.">        for (int i = feedback.size() - 1; i &gt;= 0; i--) {</span>
+<span class="fc" id="L630">            Map&lt;String, Object&gt; row = feedback.get(i);</span>
+<span class="pc bpc" id="L631" title="1 of 2 branches missed.">            if (staffCanSeeFeedback(se, row)) result.add(new LinkedHashMap&lt;&gt;(row));</span>
+        }
+<span class="fc" id="L633">        return result;</span>
+    }
+
+    public synchronized List&lt;Object&gt; customerFeedback(Session se) {
+<span class="fc" id="L637">        int customerId = Integer.parseInt(se.user());</span>
+<span class="fc" id="L638">        List&lt;Object&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L639" title="All 2 branches covered.">        for (Map&lt;String, Object&gt; row : feedback)</span>
+<span class="fc bfc" id="L640" title="All 2 branches covered.">            if (Json.n0(row.get(&quot;customerId&quot;)) == customerId) result.add(new LinkedHashMap&lt;&gt;(row));</span>
+<span class="fc" id="L641">        return result;</span>
+    }
+
+    private boolean staffCanSeeFeedback(Session se, Map&lt;String, Object&gt; row) {
+<span class="fc" id="L645">        String role = se.role();</span>
+<span class="pc bpc" id="L646" title="4 of 6 branches missed.">        if (role.equals(&quot;OWNER&quot;) || role.equals(&quot;ADMIN&quot;) || role.equals(&quot;MANAGER&quot;)) return true;</span>
+<span class="nc" id="L647">        String department = Json.s(row.get(&quot;department&quot;));</span>
+<span class="nc bnc" id="L648" title="All 4 branches missed.">        if (role.equals(&quot;KITCHEN&quot;)) return Json.s(row.get(&quot;type&quot;)).equals(&quot;FOOD&quot;)</span>
+<span class="nc bnc" id="L649" title="All 2 branches missed.">                || department.equals(&quot;KITCHEN STAFF / CHEF&quot;);</span>
+<span class="nc bnc" id="L650" title="All 2 branches missed.">        if (role.equals(&quot;SUPPORT&quot;)) return department.equals(&quot;ADMIN / CUSTOMER SUPPORT&quot;);</span>
+<span class="nc bnc" id="L651" title="All 2 branches missed.">        if (role.equals(&quot;STAFF&quot;)) return department.equals(&quot;RESTAURANT STAFF&quot;);</span>
+<span class="nc bnc" id="L652" title="All 4 branches missed.">        if (role.equals(&quot;WAITER&quot;)) return department.equals(&quot;WAITER / SERVING STAFF&quot;)</span>
+<span class="nc bnc" id="L653" title="All 2 branches missed.">                || department.equals(&quot;RESTAURANT STAFF&quot;);</span>
+<span class="nc bnc" id="L654" title="All 2 branches missed.">        if (role.equals(&quot;DELIVERY&quot;)) return department.equals(&quot;DELIVERY STAFF&quot;);</span>
+<span class="nc bnc" id="L655" title="All 2 branches missed.">        if (role.equals(&quot;CASHIER&quot;)) return department.equals(&quot;CASHIER / BILLING STAFF&quot;);</span>
+<span class="nc" id="L656">        return false;</span>
+    }
+
+    public synchronized Map&lt;String, Object&gt; replyFeedback(String id, String reply, Session se) {
+<span class="fc" id="L660">        String text = clean(reply, 1000);</span>
+<span class="pc bpc" id="L661" title="1 of 2 branches missed.">        if (text.isEmpty()) throw new ApiException(400, &quot;Reply is required&quot;);</span>
+<span class="pc bpc" id="L662" title="2 of 4 branches missed.">        for (Map&lt;String, Object&gt; row : feedback) if (id.equals(Json.s(row.get(&quot;id&quot;)))) {</span>
+<span class="pc bpc" id="L663" title="1 of 2 branches missed.">            if (!staffCanSeeFeedback(se, row)) throw new ApiException(403, &quot;You cannot access this feedback&quot;);</span>
+<span class="fc" id="L664">            row.put(&quot;reply&quot;, text); row.put(&quot;repliedBy&quot;, se.user()); row.put(&quot;repliedAt&quot;, System.currentTimeMillis());</span>
+<span class="fc" id="L665">            save();</span>
+<span class="fc" id="L666">            return row;</span>
+        }
+<span class="nc" id="L668">        throw new ApiException(404, &quot;Feedback not found&quot;);</span>
+    }
+
+    public synchronized Map&lt;String, Object&gt; updateFeedbackStatus(String id, String status, Session se) {
+<span class="fc" id="L672">        String next = status.toUpperCase(Locale.ROOT);</span>
+<span class="pc bpc" id="L673" title="1 of 2 branches missed.">        if (!List.of(&quot;OPEN&quot;, &quot;IN_REVIEW&quot;, &quot;RESOLVED&quot;).contains(next))</span>
+<span class="nc" id="L674">            throw new ApiException(400, &quot;Feedback status must be OPEN, IN_REVIEW or RESOLVED&quot;);</span>
+<span class="pc bpc" id="L675" title="2 of 4 branches missed.">        for (Map&lt;String, Object&gt; row : feedback) if (id.equals(Json.s(row.get(&quot;id&quot;)))) {</span>
+<span class="pc bpc" id="L676" title="1 of 2 branches missed.">            if (!staffCanSeeFeedback(se, row)) throw new ApiException(403, &quot;You cannot access this feedback&quot;);</span>
+<span class="fc" id="L677">            row.put(&quot;status&quot;, next); row.put(&quot;actionBy&quot;, se.user()); row.put(&quot;actionAt&quot;, System.currentTimeMillis());</span>
+<span class="fc" id="L678">            audit(se.user(), &quot;FEEDBACK_&quot; + next, id, Map.of(&quot;orderId&quot;, row.get(&quot;orderId&quot;)));</span>
+<span class="fc" id="L679">            save();</span>
+<span class="fc" id="L680">            return row;</span>
+        }
+<span class="nc" id="L682">        throw new ApiException(404, &quot;Feedback not found&quot;);</span>
+    }
+
+    public synchronized List&lt;Object&gt; listChats(Session se) {
+<span class="fc" id="L686">        List&lt;Object&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L687" title="All 2 branches covered.">        for (int i = conversations.size() - 1; i &gt;= 0; i--) {</span>
+<span class="fc" id="L688">            Map&lt;String, Object&gt; conversation = conversations.get(i);</span>
+<span class="fc bfc" id="L689" title="All 2 branches covered.">            if (canAccessChat(conversation, se)) result.add(new LinkedHashMap&lt;&gt;(conversation));</span>
+        }
+<span class="fc" id="L691">        return result;</span>
+    }
+
+    public synchronized Map&lt;String, Object&gt; postChatMessage(String conversationId, String message,
+            String department, int orderId, Session se) {
+<span class="fc" id="L696">        String text = clean(message, 2000);</span>
+<span class="pc bpc" id="L697" title="1 of 2 branches missed.">        if (text.isEmpty()) throw new ApiException(400, &quot;Message cannot be empty&quot;);</span>
+<span class="fc" id="L698">        Map&lt;String, Object&gt; conversation = null;</span>
+<span class="fc bfc" id="L699" title="All 2 branches covered.">        if (!conversationId.isEmpty()) {</span>
+<span class="pc bpc" id="L700" title="1 of 2 branches missed.">            for (Map&lt;String, Object&gt; candidate : conversations)</span>
+<span class="pc bpc" id="L701" title="1 of 2 branches missed.">                if (conversationId.equals(Json.s(candidate.get(&quot;id&quot;)))) { conversation = candidate; break; }</span>
+<span class="pc bpc" id="L702" title="1 of 2 branches missed.">        } else if (se.role().equals(&quot;CUSTOMER&quot;)) {</span>
+<span class="fc" id="L703">            conversation = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L704">            conversation.put(&quot;id&quot;, &quot;CH-&quot; + (conversations.size() + 1));</span>
+<span class="fc" id="L705">            conversation.put(&quot;customerId&quot;, Integer.parseInt(se.user()));</span>
+<span class="fc" id="L706">            Customer customer = findCustomer(Integer.parseInt(se.user()));</span>
+<span class="pc bpc" id="L707" title="1 of 2 branches missed.">            conversation.put(&quot;customerName&quot;, customer == null ? &quot;Customer&quot; : customer.name);</span>
+<span class="fc" id="L708">            conversation.put(&quot;restaurant&quot;, restaurantName);</span>
+<span class="pc bpc" id="L709" title="1 of 2 branches missed.">            if (orderId &gt; 0) {</span>
+<span class="fc" id="L710">                Order order = findOrder(orderId);</span>
+<span class="pc bpc" id="L711" title="2 of 4 branches missed.">                if (order == null || order.customerId != Integer.parseInt(se.user()))</span>
+<span class="nc" id="L712">                    throw new ApiException(404, &quot;Order not found&quot;);</span>
+            }
+<span class="fc" id="L714">            String target = department.toUpperCase(Locale.ROOT);</span>
+<span class="pc bpc" id="L715" title="1 of 2 branches missed.">            if (!List.of(&quot;GENERAL&quot;, &quot;FOOD&quot;, &quot;REFUND&quot;, &quot;PAYMENT&quot;, &quot;DELIVERY&quot;, &quot;SERVICE&quot;).contains(target))</span>
+<span class="nc" id="L716">                throw new ApiException(400, &quot;Select a valid conversation department&quot;);</span>
+<span class="fc" id="L717">            conversation.put(&quot;orderId&quot;, orderId);</span>
+<span class="pc bpc" id="L718" title="2 of 4 branches missed.">            conversation.put(&quot;department&quot;, target.equals(&quot;REFUND&quot;) ? &quot;PAYMENT&quot; : target.equals(&quot;FOOD&quot;) ? &quot;KITCHEN&quot; : target);</span>
+<span class="fc" id="L719">            conversation.put(&quot;messages&quot;, new ArrayList&lt;Map&lt;String, Object&gt;&gt;());</span>
+<span class="fc" id="L720">            conversation.put(&quot;createdAt&quot;, System.currentTimeMillis());</span>
+<span class="fc" id="L721">            conversations.add(conversation);</span>
+<span class="fc" id="L722">        } else {</span>
+<span class="nc" id="L723">            throw new ApiException(400, &quot;Start a conversation from the customer account&quot;);</span>
+        }
+<span class="pc bpc" id="L725" title="1 of 2 branches missed.">        if (conversation == null) throw new ApiException(404, &quot;Conversation not found&quot;);</span>
+<span class="pc bpc" id="L726" title="1 of 2 branches missed.">        if (!canAccessChat(conversation, se)) throw new ApiException(403, &quot;You cannot access this conversation&quot;);</span>
+        @SuppressWarnings(&quot;unchecked&quot;)
+<span class="fc" id="L728">        List&lt;Map&lt;String, Object&gt;&gt; messages = (List&lt;Map&lt;String, Object&gt;&gt;) conversation.get(&quot;messages&quot;);</span>
+<span class="fc" id="L729">        Map&lt;String, Object&gt; row = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L730">        row.put(&quot;id&quot;, messages.size() + 1); row.put(&quot;sender&quot;, se.user());</span>
+<span class="fc" id="L731">        row.put(&quot;role&quot;, se.role()); row.put(&quot;text&quot;, text); row.put(&quot;createdAt&quot;, System.currentTimeMillis());</span>
+<span class="fc" id="L732">        messages.add(row);</span>
+<span class="fc" id="L733">        conversation.put(&quot;updatedAt&quot;, row.get(&quot;createdAt&quot;));</span>
+<span class="fc" id="L734">        save();</span>
+<span class="fc" id="L735">        return new LinkedHashMap&lt;&gt;(conversation);</span>
+    }
+
+    private boolean canAccessChat(Map&lt;String, Object&gt; conversation, Session se) {
+<span class="fc bfc" id="L739" title="All 4 branches covered.">        if (se.role().equals(&quot;CUSTOMER&quot;)) return Json.n0(conversation.get(&quot;customerId&quot;)) == Integer.parseInt(se.user());</span>
+<span class="fc" id="L740">        String department = Json.s(conversation.get(&quot;department&quot;));</span>
+<span class="pc bpc" id="L741" title="6 of 8 branches missed.">        if (se.role().equals(&quot;OWNER&quot;) || se.role().equals(&quot;ADMIN&quot;) || se.role().equals(&quot;MANAGER&quot;) || se.role().equals(&quot;SUPPORT&quot;)) return true;</span>
+<span class="nc bnc" id="L742" title="All 6 branches missed.">        if (se.role().equals(&quot;KITCHEN&quot;)) return department.equals(&quot;KITCHEN&quot;) || department.equals(&quot;FOOD&quot;);</span>
+<span class="nc bnc" id="L743" title="All 6 branches missed.">        if (se.role().equals(&quot;WAITER&quot;)) return department.equals(&quot;SERVICE&quot;) || department.equals(&quot;GENERAL&quot;);</span>
+<span class="nc bnc" id="L744" title="All 6 branches missed.">        if (se.role().equals(&quot;STAFF&quot;)) return department.equals(&quot;SERVICE&quot;) || department.equals(&quot;GENERAL&quot;);</span>
+<span class="nc bnc" id="L745" title="All 2 branches missed.">        if (se.role().equals(&quot;DELIVERY&quot;)) return department.equals(&quot;DELIVERY&quot;);</span>
+<span class="nc bnc" id="L746" title="All 2 branches missed.">        if (se.role().equals(&quot;CASHIER&quot;)) return department.equals(&quot;PAYMENT&quot;);</span>
+<span class="nc" id="L747">        return false;</span>
+    }
+
+    // ----- admin: see customers and give a temporary password to someone who forgot theirs -----
+    /** Returns customer account summaries without password credentials. */
+    public synchronized List&lt;Object&gt; adminCustomers() {
+<span class="fc" id="L753">        List&lt;Object&gt; l = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L754" title="All 2 branches covered.">        for (int i = customers.size() - 1; i &gt;= 0; i--) {</span>
+<span class="fc" id="L755">            Customer c = customers.get(i);</span>
+<span class="fc" id="L756">            Map&lt;String, Object&gt; m = c.toMap();</span>
+<span class="fc" id="L757">            int n = 0;</span>
+<span class="fc bfc" id="L758" title="All 4 branches covered.">            for (Order o : orders) if (o.customerId == c.id) n++;</span>
+<span class="fc" id="L759">            m.put(&quot;orders&quot;, n);</span>
+<span class="fc" id="L760">            l.add(m);</span>
+        }
+<span class="fc" id="L762">        return l;</span>
+    }
+
+    public Map&lt;String, Object&gt; resetCustomerPassword(int id) {
+<span class="nc" id="L766">        String temp = randomText(8);</span>
+<span class="nc" id="L767">        byte[] salt = new byte[16];</span>
+<span class="nc" id="L768">        rnd.nextBytes(salt);</span>
+<span class="nc" id="L769">        String h = pbkdf2(temp, salt);</span>
+<span class="nc" id="L770">        synchronized (this) {</span>
+<span class="nc" id="L771">            Customer c = findCustomer(id);</span>
+<span class="nc bnc" id="L772" title="All 2 branches missed.">            if (c == null) throw new ApiException(404, &quot;Customer not found&quot;);</span>
+<span class="nc" id="L773">            c.salt = hex(salt);</span>
+<span class="nc" id="L774">            c.hash = h;</span>
+<span class="nc bnc" id="L775" title="All 4 branches missed.">            sessions.values().removeIf(x -&gt; x.role().equals(&quot;CUSTOMER&quot;) &amp;&amp; x.user().equals(String.valueOf(id)));</span>
+<span class="nc" id="L776">            save();</span>
+<span class="nc" id="L777">            Map&lt;String, Object&gt; m = new LinkedHashMap&lt;&gt;();</span>
+<span class="nc" id="L778">            m.put(&quot;name&quot;, c.name);</span>
+<span class="nc" id="L779">            m.put(&quot;phone&quot;, c.phone);</span>
+<span class="nc" id="L780">            m.put(&quot;password&quot;, temp);</span>
+<span class="nc" id="L781">            return m;</span>
+        }
+    }
+
+    // ===================== table QR keys (dine-in only from the table QR) =====================
+    private String tableToken(int n) {
+        try {
+<span class="fc" id="L788">            Mac mac = Mac.getInstance(&quot;HmacSHA256&quot;);</span>
+<span class="fc" id="L789">            mac.init(new SecretKeySpec(tableSecret.getBytes(StandardCharsets.UTF_8), &quot;HmacSHA256&quot;));</span>
+<span class="fc" id="L790">            return hex(mac.doFinal((&quot;table:&quot; + n).getBytes(StandardCharsets.UTF_8))).substring(0, 16);</span>
+<span class="nc" id="L791">        } catch (Exception e) {</span>
+<span class="nc" id="L792">            throw new IllegalStateException(e);</span>
+        }
+    }
+
+    private boolean tableKeyOk(double t, String key) {
+<span class="pc bpc" id="L797" title="2 of 6 branches missed.">        if (!(t &gt;= 1 &amp;&amp; t &lt;= tables) || t != Math.floor(t)) return false;</span>
+<span class="fc" id="L798">        return MessageDigest.isEqual(tableToken((int) t).getBytes(StandardCharsets.UTF_8), key.getBytes(StandardCharsets.UTF_8));</span>
+    }
+
+    /** Customer page asks this when opened from a table QR. */
+    /**
+     * Checks that a dine-in table key matches the configured table.
+     *
+     * @param no table number
+     * @param key secret key from the table QR code
+     * @return validation result and safe restaurant details
+     */
+    public synchronized Map&lt;String, Object&gt; checkTable(String no, String key) {
+<span class="fc bfc" id="L810" title="All 2 branches covered.">        if (!tableKeyOk(Json.n(no), key))</span>
+<span class="fc" id="L811">            throw new ApiException(400, &quot;This table QR code is not valid. Please scan the QR code on your table.&quot;);</span>
+<span class="fc" id="L812">        return Map.of(&quot;ok&quot;, true, &quot;table&quot;, (int) Json.n(no));</span>
+    }
+
+    /** Admin: one key per table, used to print the table QR codes. */
+    /** Returns staff-only table QR tokens for printing. */
+    public synchronized Map&lt;String, Object&gt; qrTokens() {
+<span class="fc" id="L818">        List&lt;Object&gt; l = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L819" title="All 2 branches covered.">        for (int i = 1; i &lt;= tables; i++) l.add(Map.of(&quot;table&quot;, i, &quot;key&quot;, tableToken(i)));</span>
+<span class="fc" id="L820">        return Map.of(&quot;tables&quot;, l);</span>
+    }
+
+    /** Admin: new secret. All printed table QR codes stop working (use if a QR leaked). */
+    /** Replaces all table QR keys and persists the new secrets. */
+    public synchronized Map&lt;String, Object&gt; rotateQrKeys() {
+<span class="fc" id="L826">        tableSecret = hex(randomBytes(24));</span>
+<span class="fc" id="L827">        save();</span>
+<span class="fc" id="L828">        return qrTokens();</span>
+    }
+
+<span class="fc" id="L831">    private byte[] randomBytes(int n) { byte[] b = new byte[n]; rnd.nextBytes(b); return b; }</span>
+
+    // ===================== many restaurants (each has its own menu, QR codes, staff and orders) =====================
+    public static Store of(String slug) {
+<span class="pc bpc" id="L835" title="2 of 6 branches missed.">        if (slug == null || slug.isBlank() || slug.equals(&quot;default&quot;)) return I;</span>
+<span class="fc" id="L836">        synchronized (REG) {</span>
+<span class="fc" id="L837">            Store st = REG.get(slug.toLowerCase());</span>
+<span class="pc bpc" id="L838" title="1 of 2 branches missed.">            if (st == null) throw new ApiException(404, &quot;Restaurant not found&quot;);</span>
+<span class="nc" id="L839">            return st;</span>
+        }
+    }
+
+    public static void loadAll() {
+<span class="fc" id="L844">        Path dir = Paths.get(env(&quot;TT_DATA_DIR&quot;, &quot;data&quot;), &quot;restaurants&quot;);</span>
+<span class="pc bpc" id="L845" title="1 of 2 branches missed.">        if (!Files.isDirectory(dir)) return;</span>
+<span class="nc" id="L846">        try (var ds = Files.newDirectoryStream(dir)) {</span>
+<span class="nc bnc" id="L847" title="All 2 branches missed.">            for (Path d : ds) {</span>
+<span class="nc" id="L848">                Path directoryName = d.getFileName();</span>
+<span class="nc bnc" id="L849" title="All 2 branches missed.">                if (directoryName == null) continue;</span>
+<span class="nc" id="L850">                String sl = directoryName.toString();</span>
+<span class="nc bnc" id="L851" title="All 4 branches missed.">                if (!sl.matches(&quot;[a-z0-9-]{3,30}&quot;) || !Files.exists(d.resolve(&quot;tableturn.json&quot;))) continue;</span>
+<span class="nc" id="L852">                Store st = new Store(sl, d.resolve(&quot;tableturn.json&quot;), false);</span>
+<span class="nc" id="L853">                st.load();</span>
+<span class="nc" id="L854">                synchronized (REG) { REG.put(sl, st); }</span>
+<span class="nc" id="L855">            }</span>
+<span class="nc" id="L856">        } catch (IOException e) {</span>
+<span class="nc" id="L857">            LOGGER.log(Level.WARNING, &quot;Could not read restaurants folder &quot; + dir, e);</span>
+<span class="nc" id="L858">        }</span>
+<span class="nc" id="L859">    }</span>
+
+    public static Map&lt;String, Object&gt; createRestaurant(String name, String slug, String adminUser, String adminPass) {
+<span class="fc" id="L862">        name = clean(name, 50); slug = Json.s(slug).trim().toLowerCase();</span>
+<span class="pc bpc" id="L863" title="1 of 2 branches missed.">        if (name.isEmpty()) throw new ApiException(400, &quot;Restaurant name is required&quot;);</span>
+<span class="nc bnc" id="L864" title="All 4 branches missed.">        if (!slug.matches(&quot;[a-z0-9-]{3,30}&quot;) || slug.equals(&quot;default&quot;)) throw new ApiException(400, &quot;Link name: 3-30 small letters, numbers or - (example: lahori-dera)&quot;);</span>
+        Store st;
+<span class="nc" id="L866">        synchronized (REG) {</span>
+<span class="nc bnc" id="L867" title="All 2 branches missed.">            if (REG.containsKey(slug)) throw new ApiException(409, &quot;This link name is already used&quot;);</span>
+<span class="nc" id="L868">            st = new Store(slug, Paths.get(env(&quot;TT_DATA_DIR&quot;, &quot;data&quot;), &quot;restaurants&quot;, slug, &quot;tableturn.json&quot;), false);</span>
+<span class="nc" id="L869">            st.setRestaurantName(name);</span>
+<span class="nc" id="L870">            st.load();   // creates the table secret; a new restaurant starts with an EMPTY menu</span>
+<span class="nc" id="L871">            Map&lt;String, Object&gt; in = new LinkedHashMap&lt;&gt;();</span>
+<span class="nc" id="L872">            in.put(&quot;username&quot;, adminUser); in.put(&quot;role&quot;, &quot;OWNER&quot;); in.put(&quot;password&quot;, adminPass);</span>
+<span class="nc" id="L873">            st.addStaff(in);   // validates username and password, then saves</span>
+<span class="nc" id="L874">            REG.put(slug, st);</span>
+<span class="nc" id="L875">        }</span>
+<span class="nc" id="L876">        return st.summary();</span>
+    }
+
+    public static List&lt;Object&gt; listRestaurants() {
+<span class="fc" id="L880">        List&lt;Object&gt; l = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L881">        l.add(I.summary());</span>
+<span class="pc bpc" id="L882" title="1 of 2 branches missed.">        synchronized (REG) { for (Store st : REG.values()) l.add(st.summary()); }</span>
+<span class="fc" id="L883">        return l;</span>
+    }
+
+    public static Map&lt;String, Object&gt; resetRestaurantAdmin(String slug, String user, String pass) {
+<span class="nc" id="L887">        Store st = of(slug);</span>
+<span class="nc bnc" id="L888" title="All 2 branches missed.">        if (st.isDefault) throw new ApiException(400, &quot;The main restaurant uses the server passwords (TT_ADMIN_PASS)&quot;);</span>
+<span class="nc" id="L889">        user = Json.s(user).trim().toLowerCase();</span>
+<span class="nc bnc" id="L890" title="All 2 branches missed.">        if (st.findStaffPublic(user) == null) {</span>
+<span class="nc" id="L891">            Map&lt;String, Object&gt; in = new LinkedHashMap&lt;&gt;();</span>
+<span class="nc" id="L892">            in.put(&quot;username&quot;, user); in.put(&quot;role&quot;, &quot;ADMIN&quot;); in.put(&quot;password&quot;, pass);</span>
+<span class="nc" id="L893">            return st.addStaff(in);</span>
+        }
+<span class="nc" id="L895">        return st.setStaffPassword(user, pass);</span>
+    }
+
+<span class="nc" id="L898">    private synchronized Map&lt;String, Object&gt; findStaffPublic(String u) { return findStaff(u); }</span>
+
+    public synchronized Map&lt;String, Object&gt; summary() {
+<span class="fc" id="L901">        Map&lt;String, Object&gt; m = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L902">        m.put(&quot;slug&quot;, slug); m.put(&quot;name&quot;, restaurantName);</span>
+<span class="fc" id="L903">        m.put(&quot;menuItems&quot;, menu.size()); m.put(&quot;orders&quot;, orders.size()); m.put(&quot;tables&quot;, tables);</span>
+<span class="fc" id="L904">        return m;</span>
+    }
+
+    private synchronized void setRestaurantName(String name) {
+<span class="nc" id="L908">        restaurantName = name;</span>
+<span class="nc" id="L909">    }</span>
+
+    /** The owner of the whole system (platform page) logs in with TT_PLATFORM_PASS (or the main admin password). */
+    /**
+     * Authenticates the platform owner.
+     *
+     * @param pass platform password
+     * @param ip client address for rate limiting
+     * @return platform session token
+     */
+    public Map&lt;String, Object&gt; platformLogin(String pass, String ip) {
+<span class="fc" id="L920">        String want = env(&quot;TT_PLATFORM_PASS&quot;, users.get(&quot;admin&quot;)[0]);</span>
+<span class="fc" id="L921">        String k = &quot;platform-ip:&quot; + ip;</span>
+<span class="fc" id="L922">        synchronized (this) {</span>
+<span class="fc" id="L923">            guard(k);</span>
+<span class="fc bfc" id="L924" title="All 2 branches covered.">            if (!MessageDigest.isEqual(want.getBytes(StandardCharsets.UTF_8), pass.getBytes(StandardCharsets.UTF_8))) {</span>
+<span class="fc" id="L925">                fail(k, 5, 15 * 60_000L, 5 * 60_000L);</span>
+<span class="fc" id="L926">                throw new ApiException(401, &quot;Wrong password&quot;);</span>
+            }
+<span class="fc" id="L928">            clearFails(k);</span>
+<span class="fc" id="L929">            return Map.of(&quot;token&quot;, newSession(&quot;platform&quot;, &quot;PLATFORM&quot;, 6L * 3600_000));</span>
+        }
+    }
+
+    // ===================== config / settings =====================
+    public synchronized Map&lt;String, Object&gt; config() {
+<span class="fc" id="L935">        Map&lt;String, Object&gt; m = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L936">        m.put(&quot;restaurantName&quot;, restaurantName);</span>
+<span class="fc" id="L937">        m.put(&quot;tables&quot;, tables);</span>
+<span class="fc" id="L938">        m.put(&quot;taxPercent&quot;, taxPercent);</span>
+<span class="fc" id="L939">        m.put(&quot;slug&quot;, slug);</span>
+<span class="fc" id="L940">        m.put(&quot;tagline&quot;, tagline); m.put(&quot;phone&quot;, phone); m.put(&quot;address&quot;, address); m.put(&quot;website&quot;, website);</span>
+<span class="fc" id="L941">        m.put(&quot;currency&quot;, currency);</span>
+<span class="pc bpc" id="L942" title="1 of 2 branches missed.">        m.put(&quot;hasLogo&quot;, !logo.isEmpty());</span>
+<span class="pc bpc" id="L943" title="1 of 2 branches missed.">        m.put(&quot;logoVer&quot;, logo.isEmpty() ? 0 : Integer.toUnsignedLong(logo.hashCode()));</span>
+<span class="fc bfc" id="L944" title="All 2 branches covered.">        m.put(&quot;hasPamphlet&quot;, !pamphlet.isEmpty());</span>
+<span class="fc bfc" id="L945" title="All 2 branches covered.">        m.put(&quot;pamphletVer&quot;, pamphlet.isEmpty() ? 0 : Integer.toUnsignedLong(pamphlet.hashCode()));</span>
+<span class="fc" id="L946">        m.put(&quot;prepMinutes&quot;, prepMinutes);</span>
+<span class="fc" id="L947">        m.put(&quot;openingHours&quot;, openingHours);</span>
+<span class="fc" id="L948">        m.put(&quot;restaurantOpen&quot;, restaurantOpen);</span>
+<span class="fc" id="L949">        m.put(&quot;ownerPhone&quot;, ownerPhone); m.put(&quot;supportPhone&quot;, supportPhone);</span>
+<span class="fc" id="L950">        m.put(&quot;kitchenPhone&quot;, kitchenPhone); m.put(&quot;servicePhone&quot;, servicePhone);</span>
+<span class="fc" id="L951">        Map&lt;String, Boolean&gt; publicMethods = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L952" title="All 2 branches covered.">        for (Map.Entry&lt;String, Boolean&gt; e : paymentMethods.entrySet())</span>
+<span class="pc bpc" id="L953" title="1 of 4 branches missed.">            if (e.getValue() &amp;&amp; paymentMethodConfigured(e.getKey())) publicMethods.put(e.getKey(), true);</span>
+<span class="fc" id="L954">        m.put(&quot;paymentMethods&quot;, publicMethods);</span>
+<span class="fc" id="L955">        Map&lt;String, String&gt; methodAvailability = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L956" title="All 2 branches covered.">        for (Map.Entry&lt;String, Boolean&gt; e : paymentMethods.entrySet()) {</span>
+<span class="fc bfc" id="L957" title="All 2 branches covered.">            String state = !paymentMethodConfigured(e.getKey()) ? &quot;SETUP_REQUIRED&quot;</span>
+<span class="pc bpc" id="L958" title="1 of 2 branches missed.">                    : e.getValue() ? &quot;AVAILABLE&quot; : &quot;DISABLED&quot;;</span>
+<span class="fc" id="L959">            methodAvailability.put(e.getKey(), state);</span>
+<span class="fc" id="L960">        }</span>
+<span class="fc" id="L961">        m.put(&quot;paymentMethodAvailability&quot;, methodAvailability);</span>
+<span class="fc" id="L962">        Map&lt;String, Object&gt; wallets = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L963">        addWalletDetails(wallets, &quot;JAZZCASH&quot;, &quot;JAZZCASH&quot;);</span>
+<span class="fc" id="L964">        addWalletDetails(wallets, &quot;EASYPAISA&quot;, &quot;EASYPAISA&quot;);</span>
+<span class="fc" id="L965">        m.put(&quot;walletPayments&quot;, wallets);</span>
+<span class="fc" id="L966">        return m;</span>
+    }
+
+    private void addWalletDetails(Map&lt;String, Object&gt; wallets, String method, String prefix) {
+<span class="fc" id="L970">        String number = clean(merchantValue(prefix + &quot;_ACCOUNT_NUMBER&quot;), 30);</span>
+<span class="pc bpc" id="L971" title="1 of 4 branches missed.">        if (!paymentMethods.getOrDefault(method, false) || number.isEmpty()) return;</span>
+<span class="fc" id="L972">        Map&lt;String, Object&gt; details = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L973">        details.put(&quot;accountName&quot;, clean(merchantValue(prefix + &quot;_ACCOUNT_NAME&quot;), 80));</span>
+<span class="fc" id="L974">        details.put(&quot;accountNumber&quot;, number);</span>
+<span class="fc" id="L975">        details.put(&quot;instructions&quot;, clean(merchantValue(prefix + &quot;_INSTRUCTIONS&quot;), 200));</span>
+<span class="fc" id="L976">        wallets.put(method, details);</span>
+<span class="fc" id="L977">    }</span>
+
+    public synchronized Map&lt;String, Object&gt; updateSettings(Map&lt;String, Object&gt; in) {
+<span class="fc" id="L980">        String name = clean(in.get(&quot;restaurantName&quot;), 50);</span>
+<span class="fc" id="L981">        double t = Json.n(in.get(&quot;tables&quot;)), tax = Json.n(in.get(&quot;taxPercent&quot;));</span>
+<span class="pc bpc" id="L982" title="1 of 2 branches missed.">        if (name.isEmpty()) throw new ApiException(400, &quot;Restaurant name is required&quot;);</span>
+<span class="pc bpc" id="L983" title="2 of 6 branches missed.">        if (!(t &gt;= 1 &amp;&amp; t &lt;= 100) || t != Math.floor(t)) throw new ApiException(400, &quot;Tables must be 1 to 100&quot;);</span>
+<span class="pc bpc" id="L984" title="2 of 4 branches missed.">        if (!(tax &gt;= 0 &amp;&amp; tax &lt;= 30)) throw new ApiException(400, &quot;Tax must be between 0 and 30&quot;);</span>
+<span class="fc" id="L985">        restaurantName = name;</span>
+<span class="fc" id="L986">        tables = (int) t;</span>
+<span class="fc" id="L987">        taxPercent = tax;</span>
+        // optional branding fields (older pages that only send the 3 fields above keep working)
+<span class="fc bfc" id="L989" title="All 2 branches covered.">        if (in.containsKey(&quot;tagline&quot;)) tagline = clean(in.get(&quot;tagline&quot;), 80);</span>
+<span class="pc bpc" id="L990" title="1 of 2 branches missed.">        if (in.containsKey(&quot;phone&quot;)) phone = clean(in.get(&quot;phone&quot;), 30);</span>
+<span class="pc bpc" id="L991" title="1 of 2 branches missed.">        if (in.containsKey(&quot;address&quot;)) address = clean(in.get(&quot;address&quot;), 120);</span>
+<span class="pc bpc" id="L992" title="1 of 2 branches missed.">        if (in.containsKey(&quot;website&quot;)) website = clean(in.get(&quot;website&quot;), 80);</span>
+<span class="pc bpc" id="L993" title="1 of 2 branches missed.">        if (in.containsKey(&quot;ownerPhone&quot;)) ownerPhone = clean(in.get(&quot;ownerPhone&quot;), 30);</span>
+<span class="pc bpc" id="L994" title="1 of 2 branches missed.">        if (in.containsKey(&quot;supportPhone&quot;)) supportPhone = clean(in.get(&quot;supportPhone&quot;), 30);</span>
+<span class="pc bpc" id="L995" title="1 of 2 branches missed.">        if (in.containsKey(&quot;kitchenPhone&quot;)) kitchenPhone = clean(in.get(&quot;kitchenPhone&quot;), 30);</span>
+<span class="pc bpc" id="L996" title="1 of 2 branches missed.">        if (in.containsKey(&quot;servicePhone&quot;)) servicePhone = clean(in.get(&quot;servicePhone&quot;), 30);</span>
+<span class="pc bpc" id="L997" title="1 of 4 branches missed.">        if (in.containsKey(&quot;currency&quot;)) { String c = clean(in.get(&quot;currency&quot;), 5); currency = c.isEmpty() ? &quot;Rs&quot; : c; }</span>
+<span class="pc bpc" id="L998" title="1 of 2 branches missed.">        if (in.containsKey(&quot;logo&quot;)) logo = checkImage(Json.s(in.get(&quot;logo&quot;)), 700_000);</span>
+<span class="pc bpc" id="L999" title="1 of 2 branches missed.">        if (in.containsKey(&quot;pamphlet&quot;)) pamphlet = checkImage(Json.s(in.get(&quot;pamphlet&quot;)), 1_400_000);</span>
+<span class="fc bfc" id="L1000" title="All 2 branches covered.">        if (in.containsKey(&quot;prepMinutes&quot;)) {</span>
+<span class="fc" id="L1001">            double pm = Json.n(in.get(&quot;prepMinutes&quot;));</span>
+<span class="pc bpc" id="L1002" title="3 of 6 branches missed.">            if (!(pm &gt;= 1 &amp;&amp; pm &lt;= 180) || pm != Math.floor(pm)) throw new ApiException(400, &quot;Preparation time must be 1 to 180 minutes&quot;);</span>
+<span class="fc" id="L1003">            prepMinutes = (int) pm;</span>
+        }
+<span class="pc bpc" id="L1005" title="1 of 2 branches missed.">        if (in.containsKey(&quot;openingHours&quot;)) openingHours = clean(in.get(&quot;openingHours&quot;), 120);</span>
+<span class="fc bfc" id="L1006" title="All 2 branches covered.">        if (in.containsKey(&quot;restaurantOpen&quot;)) restaurantOpen = Json.b(in.get(&quot;restaurantOpen&quot;));</span>
+<span class="fc" id="L1007">        save();</span>
+<span class="fc" id="L1008">        return config();</span>
+    }
+
+    // ===================== menu (features 1 and 5) =====================
+    public synchronized List&lt;Object&gt; menuList() {
+<span class="fc" id="L1013">        List&lt;Object&gt; l = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L1014" title="All 2 branches covered.">        for (MenuItem m : menu) l.add(m.toMap());</span>
+<span class="fc" id="L1015">        return l;</span>
+    }
+
+    private List&lt;Object&gt; menuStorage() {
+<span class="fc" id="L1019">        List&lt;Object&gt; l = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L1020" title="All 2 branches covered.">        for (MenuItem m : menu) l.add(m.toStorage());</span>
+<span class="fc" id="L1021">        return l;</span>
+    }
+
+    /** Accepts &quot;&quot; (no image) or a small data:image/... URL. */
+<span class="nc" id="L1025">    private static String checkImage(String v) { return checkImage(v, 700_000); }</span>
+
+    private static String checkImage(String v, int maxLen) {
+<span class="nc" id="L1028">        v = v.trim();</span>
+<span class="nc bnc" id="L1029" title="All 2 branches missed.">        if (v.isEmpty()) return &quot;&quot;;</span>
+<span class="nc bnc" id="L1030" title="All 4 branches missed.">        if (!v.matches(&quot;(?s)data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+&quot;) || v.length() &gt; maxLen)</span>
+<span class="nc" id="L1031">            throw new ApiException(400, &quot;Image must be a small PNG, JPG or WEBP picture&quot;);</span>
+<span class="nc" id="L1032">        return v;</span>
+    }
+
+    private static Object[] decodeImage(String img) {
+<span class="nc bnc" id="L1036" title="All 2 branches missed.">        if (img.isEmpty()) throw new ApiException(404, &quot;No image&quot;);</span>
+<span class="nc" id="L1037">        int c = img.indexOf(','), sc = img.indexOf(';');</span>
+<span class="nc" id="L1038">        return new Object[]{img.substring(5, sc), Base64.getDecoder().decode(img.substring(c + 1))};</span>
+    }
+
+    public synchronized Object[] menuImage(int id) {
+<span class="nc" id="L1042">        MenuItem m = findMenu(id);</span>
+<span class="nc bnc" id="L1043" title="All 2 branches missed.">        if (m == null) throw new ApiException(404, &quot;No image&quot;);</span>
+<span class="nc" id="L1044">        return decodeImage(m.image);</span>
+    }
+
+<span class="nc" id="L1047">    public synchronized Object[] logoImage() { return decodeImage(logo); }</span>
+
+<span class="nc" id="L1049">    public synchronized Object[] pamphletImage() { return decodeImage(pamphlet); }</span>
+
+    // ===================== estimated time =====================
+    /** Normal preparation time + 2 minutes for every order that is still waiting or being cooked (max +40). */
+    private int estimateMinutes() {
+<span class="fc" id="L1054">        int ahead = 0;</span>
+<span class="pc bpc" id="L1055" title="1 of 6 branches missed.">        for (Order x : orders) if (x.status.equals(&quot;PENDING&quot;) || x.status.equals(&quot;PREPARING&quot;)) ahead++;</span>
+<span class="fc" id="L1056">        return prepMinutes + Math.min(ahead * 2, 40);</span>
+    }
+
+<span class="fc" id="L1059">    public synchronized Map&lt;String, Object&gt; eta() { return Map.of(&quot;minutes&quot;, estimateMinutes()); }</span>
+
+    /** Kitchen / admin sets how many minutes from NOW the order will be ready. */
+    /**
+     * Updates an order's ready-time estimate.
+     *
+     * @param id order identifier
+     * @param minutes new estimate in minutes
+     * @return updated ETA
+     */
+    public synchronized Map&lt;String, Object&gt; setEta(int id, double minutes) {
+<span class="fc" id="L1070">        Order o = findOrder(id);</span>
+<span class="pc bpc" id="L1071" title="1 of 2 branches missed.">        if (o == null) throw new ApiException(404, &quot;Order not found&quot;);</span>
+<span class="pc bpc" id="L1072" title="1 of 4 branches missed.">        if (!(o.status.equals(&quot;PENDING&quot;) || o.status.equals(&quot;PREPARING&quot;))) throw new ApiException(400, &quot;Time can only be changed while the order is being prepared&quot;);</span>
+<span class="pc bpc" id="L1073" title="2 of 6 branches missed.">        if (!(minutes &gt;= 1 &amp;&amp; minutes &lt;= 240) || minutes != Math.floor(minutes)) throw new ApiException(400, &quot;Minutes must be 1 to 240&quot;);</span>
+<span class="fc" id="L1074">        o.etaMinutes = (int) minutes;</span>
+<span class="fc" id="L1075">        o.readyBy = System.currentTimeMillis() + (long) minutes * 60_000L;</span>
+<span class="fc" id="L1076">        o.updatedAt = System.currentTimeMillis();</span>
+<span class="fc" id="L1077">        save();</span>
+<span class="fc" id="L1078">        return o.toMap();</span>
+    }
+
+    private MenuItem findMenu(int id) {
+<span class="fc bfc" id="L1082" title="All 4 branches covered.">        for (MenuItem m : menu) if (m.id == id) return m;</span>
+<span class="fc" id="L1083">        return null;</span>
+    }
+
+    private void fillMenu(MenuItem m, Map&lt;String, Object&gt; in) {
+<span class="fc" id="L1087">        String name = clean(in.get(&quot;name&quot;), 60);</span>
+<span class="fc" id="L1088">        String cat = clean(in.get(&quot;category&quot;), 30);</span>
+<span class="fc" id="L1089">        double price = Json.n(in.get(&quot;price&quot;));</span>
+<span class="pc bpc" id="L1090" title="1 of 2 branches missed.">        if (name.isEmpty()) throw new ApiException(400, &quot;Item name is required&quot;);</span>
+<span class="pc bpc" id="L1091" title="2 of 4 branches missed.">        if (!(price &gt;= 0 &amp;&amp; price &lt;= 1_000_000)) throw new ApiException(400, &quot;Enter a valid price&quot;);</span>
+<span class="fc" id="L1092">        m.name = name;</span>
+<span class="fc bfc" id="L1093" title="All 2 branches covered.">        m.category = cat.isEmpty() ? &quot;General&quot; : cat;</span>
+<span class="fc" id="L1094">        m.price = r2(price);</span>
+<span class="fc" id="L1095">        m.description = clean(in.get(&quot;description&quot;), 200);</span>
+<span class="fc" id="L1096">        String icon = clean(in.get(&quot;icon&quot;), 8);</span>
+<span class="pc bpc" id="L1097" title="1 of 2 branches missed.">        m.icon = icon.isEmpty() ? &quot;🍽️&quot; : icon;</span>
+<span class="pc bpc" id="L1098" title="1 of 4 branches missed.">        m.available = !in.containsKey(&quot;available&quot;) || Json.b(in.get(&quot;available&quot;));</span>
+<span class="pc bpc" id="L1099" title="1 of 2 branches missed.">        if (in.containsKey(&quot;image&quot;)) m.image = checkImage(Json.s(in.get(&quot;image&quot;)));</span>
+<span class="fc" id="L1100">    }</span>
+
+    /**
+     * Adds a validated menu item.
+     *
+     * @param in menu item fields
+     * @return created menu item
+     */
+    public synchronized Map&lt;String, Object&gt; addMenu(Map&lt;String, Object&gt; in) {
+<span class="fc" id="L1109">        MenuItem m = new MenuItem();</span>
+<span class="fc" id="L1110">        fillMenu(m, in);</span>
+<span class="fc" id="L1111">        m.id = nextMenuId++;</span>
+<span class="fc" id="L1112">        menu.add(m);</span>
+<span class="fc" id="L1113">        save();</span>
+<span class="fc" id="L1114">        return m.toMap();</span>
+    }
+
+    public synchronized Map&lt;String, Object&gt; updateMenu(int id, Map&lt;String, Object&gt; in) {
+<span class="fc" id="L1118">        MenuItem m = findMenu(id);</span>
+<span class="pc bpc" id="L1119" title="1 of 2 branches missed.">        if (m == null) throw new ApiException(404, &quot;Menu item not found&quot;);</span>
+<span class="fc" id="L1120">        fillMenu(m, in);</span>
+<span class="fc" id="L1121">        save();</span>
+<span class="fc" id="L1122">        return m.toMap();</span>
+    }
+
+    /** Kitchen/admin: mark an item available or sold out (price and name stay admin-only). */
+    /**
+     * Changes whether an existing menu item may be ordered.
+     *
+     * @param id menu item identifier
+     * @param available true when the item is available
+     * @return updated menu item
+     */
+    public synchronized Map&lt;String, Object&gt; setAvailability(int id, boolean available) {
+<span class="fc" id="L1134">        MenuItem m = findMenu(id);</span>
+<span class="pc bpc" id="L1135" title="1 of 2 branches missed.">        if (m == null) throw new ApiException(404, &quot;Menu item not found&quot;);</span>
+<span class="fc" id="L1136">        m.available = available;</span>
+<span class="fc" id="L1137">        save();</span>
+<span class="fc" id="L1138">        return m.toMap();</span>
+    }
+
+    public synchronized void deleteMenu(int id) {
+<span class="fc" id="L1142">        MenuItem m = findMenu(id);</span>
+<span class="pc bpc" id="L1143" title="1 of 2 branches missed.">        if (m == null) throw new ApiException(404, &quot;Menu item not found&quot;);</span>
+<span class="fc" id="L1144">        menu.remove(m);</span>
+<span class="fc" id="L1145">        save();</span>
+<span class="fc" id="L1146">    }</span>
+
+    // ===================== orders (features 2, 3, 4) =====================
+    /**
+     * Creates an order from validated customer or staff input and persists it.
+     *
+     * &lt;p&gt;Preconditions: the restaurant is open, the session is valid, the order
+     * type and payment method are supported, and every requested item is
+     * available with a quantity from 1 to 50. For customer dine-in orders, the
+     * table key must match a configured table.&lt;/p&gt;
+     *
+     * &lt;p&gt;Postconditions: server-side menu prices and tax determine the bill;
+     * the order receives a unique identifier and queue estimate; persisted
+     * state and registered observers are updated exactly once.&lt;/p&gt;
+     *
+     * @param in order fields and requested item quantities
+     * @param se authenticated customer or staff session
+     * @return the created order representation
+     * @throws ApiException when a precondition is not met
+     */
+    public synchronized Map&lt;String, Object&gt; createOrder(Map&lt;String, Object&gt; in, Session se) {
+<span class="fc bfc" id="L1167" title="All 2 branches covered.">        boolean staff = !se.role().equals(&quot;CUSTOMER&quot;);   // staff can place walk-in orders for customers</span>
+<span class="fc" id="L1168">        Customer cu = null;</span>
+<span class="fc bfc" id="L1169" title="All 2 branches covered.">        if (!staff) {</span>
+<span class="fc" id="L1170">            cu = findCustomer(Integer.parseInt(se.user()));</span>
+<span class="pc bpc" id="L1171" title="1 of 2 branches missed.">            if (cu == null) throw new ApiException(401, &quot;Account not found, please login again&quot;);</span>
+<span class="fc" id="L1172">            int open = 0;</span>
+<span class="fc bfc" id="L1173" title="All 2 branches covered.">            for (Order x : orders)</span>
+<span class="pc bpc" id="L1174" title="4 of 8 branches missed.">                if (x.customerId == cu.id &amp;&amp; !x.status.equals(&quot;CANCELLED&quot;) &amp;&amp; !(x.status.equals(&quot;COMPLETED&quot;) &amp;&amp; x.paymentStatus.equals(&quot;PAID&quot;))) open++;</span>
+<span class="pc bpc" id="L1175" title="1 of 2 branches missed.">            if (open &gt;= 5) throw new ApiException(409, &quot;You already have 5 open orders. Review an existing order before placing another.&quot;);</span>
+        }
+<span class="fc" id="L1177">        long now = System.currentTimeMillis();</span>
+<span class="fc" id="L1178">        Order o = OrderFactory.create(in, cu, staff, restaurantOpen, tables, paymentMethods,</span>
+                this::paymentMethodConfigured, this::tableKeyOk, taxPercent, menu,
+<span class="fc" id="L1180">                nextOrderId++, now, estimateMinutes());</span>
+<span class="fc" id="L1181">        orders.add(o);</span>
+<span class="fc" id="L1182">        save();</span>
+<span class="fc" id="L1183">        return o.toMap();</span>
+    }
+
+    private Order findOrder(int id) {
+<span class="fc bfc" id="L1187" title="All 4 branches covered.">        for (Order o : orders) if (o.id == id) return o;</span>
+<span class="fc" id="L1188">        return null;</span>
+    }
+
+    public synchronized Map&lt;String, Object&gt; getOrder(int id, Session se) {
+<span class="fc" id="L1192">        Order o = findOrder(id);</span>
+<span class="fc bfc" id="L1193" title="All 2 branches covered.">        if (o == null) throw new ApiException(404, &quot;Order not found&quot;);</span>
+<span class="pc bpc" id="L1194" title="2 of 4 branches missed.">        if (se.role().equals(&quot;CUSTOMER&quot;) &amp;&amp; o.customerId != Integer.parseInt(se.user()))</span>
+<span class="nc" id="L1195">            throw new ApiException(404, &quot;Order not found&quot;); // do not reveal other people's orders</span>
+<span class="fc" id="L1196">        return o.toMap();</span>
+    }
+
+    public synchronized List&lt;Object&gt; staffOrders() {
+<span class="fc" id="L1200">        List&lt;Object&gt; l = new ArrayList&lt;&gt;();</span>
+<span class="pc bpc" id="L1201" title="1 of 4 branches missed.">        for (int i = orders.size() - 1; i &gt;= 0 &amp;&amp; l.size() &lt; 300; i--) l.add(orders.get(i).toMap());</span>
+<span class="fc" id="L1202">        return l;</span>
+    }
+
+    /** Kitchen flow: PENDING -&gt; PREPARING -&gt; READY -&gt; COMPLETED. Admin may cancel an unpaid pending order. */
+    /**
+     * Applies an allowed order state transition for the given staff role.
+     *
+     * @param id order identifier
+     * @param next requested status
+     * @param role actor role
+     * @return updated order
+     */
+    public synchronized Map&lt;String, Object&gt; setStatus(int id, String next, String role) {
+<span class="fc" id="L1215">        Order o = findOrder(id);</span>
+<span class="fc bfc" id="L1216" title="All 2 branches covered.">        if (o == null) throw new ApiException(404, &quot;Order not found&quot;);</span>
+<span class="fc" id="L1217">        next = next.toUpperCase();</span>
+<span class="pc bpc" id="L1218" title="1 of 2 branches missed.">        if (next.equals(&quot;CANCELLED&quot;)) {</span>
+<span class="nc bnc" id="L1219" title="All 2 branches missed.">            if (!role.equals(&quot;ADMIN&quot;)) throw new ApiException(403, &quot;Only admin can cancel an order&quot;);</span>
+<span class="nc bnc" id="L1220" title="All 2 branches missed.">            if (!o.status.equals(&quot;PENDING&quot;)) throw new ApiException(400, &quot;Only pending orders can be cancelled&quot;);</span>
+<span class="nc bnc" id="L1221" title="All 2 branches missed.">            if (o.paymentStatus.equals(&quot;PAID&quot;)) throw new ApiException(400, &quot;A paid order cannot be cancelled&quot;);</span>
+        } else {
+<span class="fc" id="L1223">            OrderState current = OrderState.from(o.status);</span>
+<span class="fc" id="L1224">            OrderState requested = OrderState.from(next);</span>
+<span class="pc bpc" id="L1225" title="1 of 2 branches missed.">            if (!current.canTransitionTo(requested))</span>
+<span class="nc" id="L1226">                throw new ApiException(400, &quot;Order is &quot; + o.status + &quot;; it cannot move to &quot; + next);</span>
+<span class="pc bpc" id="L1227" title="1 of 4 branches missed.">            if (next.equals(&quot;COMPLETED&quot;) &amp;&amp; o.type.equals(&quot;PARCEL&quot;)</span>
+<span class="pc bpc" id="L1228" title="1 of 2 branches missed.">                    &amp;&amp; !o.paymentStatus.equals(&quot;PAID&quot;)) {</span>
+<span class="nc" id="L1229">                throw new ApiException(400, &quot;Parcel cannot be marked picked up until its payment is confirmed.&quot;);</span>
+            }
+        }
+<span class="fc" id="L1232">        o.status = next;</span>
+<span class="fc" id="L1233">        o.updatedAt = System.currentTimeMillis();</span>
+<span class="fc" id="L1234">        save();</span>
+<span class="fc" id="L1235">        return o.toMap();</span>
+    }
+
+    // ===================== billing + cash payment (feature 6) =====================
+    public synchronized Map&lt;String, Object&gt; pay(int id, double received) {
+<span class="fc" id="L1240">        Order o = findOrder(id);</span>
+<span class="pc bpc" id="L1241" title="1 of 2 branches missed.">        if (o == null) throw new ApiException(404, &quot;Order not found&quot;);</span>
+<span class="fc" id="L1242">        PaymentStrategyFactory.create(o.paymentMethod).settle(o, received);</span>
+<span class="fc" id="L1243">        save();</span>
+<span class="fc" id="L1244">        return o.toMap();</span>
+    }
+
+    /** Confirm a card/online payment only after a payment gateway callback or staff verification. */
+    /**
+     * Records the result and reference of an externally verified payment.
+     *
+     * @param id order identifier
+     * @param status payment status
+     * @param reference verified transaction reference
+     * @return updated order payment state
+     */
+    public synchronized Map&lt;String, Object&gt; confirmPayment(int id, String status, String reference) {
+<span class="fc" id="L1257">        Order o = findOrder(id);</span>
+<span class="fc bfc" id="L1258" title="All 2 branches covered.">        if (o == null) throw new ApiException(404, &quot;Order not found&quot;);</span>
+<span class="pc bpc" id="L1259" title="1 of 2 branches missed.">        if (o.paymentStatus.equals(&quot;PAID&quot;)) throw new ApiException(409, &quot;This order is already paid&quot;);</span>
+<span class="pc bpc" id="L1260" title="2 of 4 branches missed.">        if (!o.paymentMethod.equals(&quot;EASYPAISA&quot;) &amp;&amp; !o.paymentMethod.equals(&quot;JAZZCASH&quot;))</span>
+<span class="nc" id="L1261">            throw new ApiException(400, &quot;Card payments can only be confirmed by Stripe's signed webhook&quot;);</span>
+<span class="fc" id="L1262">        status = status.toUpperCase();</span>
+<span class="pc bpc" id="L1263" title="5 of 6 branches missed.">        if (!status.equals(&quot;PAID&quot;) &amp;&amp; !status.equals(&quot;FAILED&quot;) &amp;&amp; !status.equals(&quot;PENDING&quot;))</span>
+<span class="nc" id="L1264">            throw new ApiException(400, &quot;Invalid payment status&quot;);</span>
+<span class="pc bpc" id="L1265" title="1 of 2 branches missed.">        if (status.equals(&quot;PAID&quot;)) {</span>
+<span class="fc" id="L1266">            String submitted = clean(o.paymentReference, 100);</span>
+<span class="fc" id="L1267">            String verified = clean(reference, 100);</span>
+<span class="pc bpc" id="L1268" title="2 of 4 branches missed.">            if (submitted.isEmpty() || verified.isEmpty())</span>
+<span class="nc" id="L1269">                throw new ApiException(400, &quot;A submitted wallet transaction reference is required&quot;);</span>
+<span class="pc bpc" id="L1270" title="1 of 2 branches missed.">            if (!MessageDigest.isEqual(submitted.getBytes(StandardCharsets.UTF_8), verified.getBytes(StandardCharsets.UTF_8)))</span>
+<span class="nc" id="L1271">                throw new ApiException(400, &quot;The verified reference does not match the customer's submitted receipt reference&quot;);</span>
+        }
+<span class="pc bpc" id="L1273" title="1 of 2 branches missed.">        o.paymentStatus = status.equals(&quot;PAID&quot;) ? &quot;PAID&quot; : status;</span>
+<span class="fc" id="L1274">        o.paymentReference = clean(reference, 100);</span>
+<span class="pc bpc" id="L1275" title="1 of 2 branches missed.">        if (status.equals(&quot;PAID&quot;)) o.paidAt = o.updatedAt = System.currentTimeMillis();</span>
+<span class="nc" id="L1276">        else o.updatedAt = System.currentTimeMillis();</span>
+<span class="fc" id="L1277">        save();</span>
+<span class="fc" id="L1278">        return o.toMap();</span>
+    }
+
+    public synchronized Map&lt;String, Object&gt; submitWalletReference(int id, Session session, String reference) {
+<span class="fc" id="L1282">        Order o = findOrder(id);</span>
+<span class="pc bpc" id="L1283" title="3 of 6 branches missed.">        if (o == null || !session.role().equals(&quot;CUSTOMER&quot;) || o.customerId != Integer.parseInt(session.user()))</span>
+<span class="nc" id="L1284">            throw new ApiException(404, &quot;Order not found&quot;);</span>
+<span class="pc bpc" id="L1285" title="2 of 4 branches missed.">        if (!o.paymentMethod.equals(&quot;EASYPAISA&quot;) &amp;&amp; !o.paymentMethod.equals(&quot;JAZZCASH&quot;))</span>
+<span class="nc" id="L1286">            throw new ApiException(400, &quot;This order does not use a mobile wallet&quot;);</span>
+<span class="pc bpc" id="L1287" title="2 of 4 branches missed.">        if (o.status.equals(&quot;CANCELLED&quot;) || o.paymentStatus.equals(&quot;PAID&quot;))</span>
+<span class="nc" id="L1288">            throw new ApiException(409, &quot;This order can no longer accept a payment reference&quot;);</span>
+<span class="fc" id="L1289">        String value = clean(reference, 100);</span>
+<span class="pc bpc" id="L1290" title="1 of 2 branches missed.">        if (value.length() &lt; 4) throw new ApiException(400, &quot;Enter the transaction reference from your wallet receipt&quot;);</span>
+<span class="fc" id="L1291">        o.paymentReference = value;</span>
+<span class="fc" id="L1292">        o.paymentStatus = &quot;PENDING&quot;;</span>
+<span class="fc" id="L1293">        o.updatedAt = System.currentTimeMillis();</span>
+<span class="fc" id="L1294">        audit(&quot;customer:&quot; + session.user(), &quot;WALLET_REFERENCE_SUBMITTED&quot;, &quot;ORDER-&quot; + id, Map.of(&quot;method&quot;, o.paymentMethod));</span>
+<span class="fc" id="L1295">        save();</span>
+<span class="fc" id="L1296">        return o.toMap();</span>
+    }
+
+    public Map&lt;String, Object&gt; createStripeCheckout(int id, Session session) {
+<span class="nc" id="L1300">        synchronized (externalPaymentLock(&quot;checkout:&quot; + id)) {</span>
+            String secret, baseUrl, currencyCode, previousSession;
+            int attempt;
+            double total;
+<span class="nc" id="L1304">            synchronized (this) {</span>
+<span class="nc" id="L1305">                Order o = findOrder(id);</span>
+<span class="nc bnc" id="L1306" title="All 6 branches missed.">                if (o == null || !session.role().equals(&quot;CUSTOMER&quot;) || o.customerId != Integer.parseInt(session.user()))</span>
+<span class="nc" id="L1307">                    throw new ApiException(404, &quot;Order not found&quot;);</span>
+<span class="nc bnc" id="L1308" title="All 2 branches missed.">                if (!isStripePaymentMethod(o.paymentMethod))</span>
+<span class="nc" id="L1309">                    throw new ApiException(400, &quot;This order does not use Stripe payment&quot;);</span>
+<span class="nc bnc" id="L1310" title="All 4 branches missed.">                if (o.status.equals(&quot;CANCELLED&quot;) || o.paymentStatus.equals(&quot;PAID&quot;))</span>
+<span class="nc" id="L1311">                    throw new ApiException(409, &quot;This order can no longer be paid&quot;);</span>
+<span class="nc" id="L1312">                secret = clean(merchantValue(&quot;STRIPE_SECRET_KEY&quot;), 300);</span>
+<span class="nc" id="L1313">                baseUrl = clean(merchantValue(&quot;STRIPE_PUBLIC_BASE_URL&quot;), 300);</span>
+<span class="nc" id="L1314">                currencyCode = clean(merchantValue(&quot;STRIPE_CURRENCY&quot;), 3).toLowerCase(Locale.ROOT);</span>
+<span class="nc" id="L1315">                previousSession = o.paymentReference;</span>
+<span class="nc" id="L1316">                total = o.total;</span>
+<span class="nc" id="L1317">                attempt = o.stripeCheckoutAttempt;</span>
+<span class="nc" id="L1318">            }</span>
+<span class="nc bnc" id="L1319" title="All 2 branches missed.">            if (secret.isEmpty()) throw new ApiException(400, &quot;Stripe checkout is not configured. Contact the restaurant.&quot;);</span>
+<span class="nc bnc" id="L1320" title="All 2 branches missed.">            if (!currencyCode.matches(&quot;[a-z]{3}&quot;)) throw new ApiException(400, &quot;The restaurant has not configured a valid Stripe currency&quot;);</span>
+<span class="nc bnc" id="L1321" title="All 2 branches missed.">            if (baseUrl.isEmpty()) throw new ApiException(400, &quot;The restaurant has not configured its public HTTPS website URL&quot;);</span>
+            try {
+<span class="nc" id="L1323">                java.net.URI base = java.net.URI.create(baseUrl);</span>
+<span class="nc bnc" id="L1324" title="All 4 branches missed.">                if (!&quot;https&quot;.equalsIgnoreCase(base.getScheme()) || base.getHost() == null</span>
+<span class="nc bnc" id="L1325" title="All 6 branches missed.">                        || base.getRawUserInfo() != null || base.getRawQuery() != null || base.getRawFragment() != null</span>
+<span class="nc bnc" id="L1326" title="All 6 branches missed.">                        || (base.getRawPath() != null &amp;&amp; !base.getRawPath().isEmpty() &amp;&amp; !base.getRawPath().equals(&quot;/&quot;)))</span>
+<span class="nc" id="L1327">                    throw new ApiException(400, &quot;The public website URL must be an HTTPS site origin without a query string&quot;);</span>
+<span class="nc" id="L1328">            } catch (IllegalArgumentException e) {</span>
+<span class="nc" id="L1329">                throw new ApiException(400, &quot;The public website URL is invalid&quot;);</span>
+<span class="nc" id="L1330">            }</span>
+<span class="nc" id="L1331">            long amountMinor = stripeMinorUnits(total, currencyCode);</span>
+<span class="nc bnc" id="L1332" title="All 2 branches missed.">            if (amountMinor &lt; 1) throw new ApiException(400, &quot;The order total cannot be represented in the configured Stripe currency&quot;);</span>
+<span class="nc" id="L1333">            String site = baseUrl.replaceAll(&quot;/+$&quot;, &quot;&quot;);</span>
+<span class="nc bnc" id="L1334" title="All 2 branches missed.">            String restaurantQuery = isDefault ? &quot;&quot; : &quot;?r=&quot; + java.net.URLEncoder.encode(slug, StandardCharsets.UTF_8);</span>
+<span class="nc bnc" id="L1335" title="All 2 branches missed.">            String successUrl = site + &quot;/&quot; + restaurantQuery + (restaurantQuery.isEmpty() ? &quot;?&quot; : &quot;&amp;&quot;) + &quot;payment=success&amp;orderId=&quot; + id;</span>
+<span class="nc bnc" id="L1336" title="All 2 branches missed.">            String cancelUrl = site + &quot;/&quot; + restaurantQuery + (restaurantQuery.isEmpty() ? &quot;?&quot; : &quot;&amp;&quot;) + &quot;payment=cancel&amp;orderId=&quot; + id;</span>
+            try {
+<span class="nc" id="L1338">                CheckoutAttempt prepared = prepareCheckoutAttempt(id, previousSession, secret, attempt);</span>
+<span class="nc bnc" id="L1339" title="All 2 branches missed.">                if (!prepared.url().isEmpty()) return Map.of(&quot;url&quot;, prepared.url());</span>
+<span class="nc" id="L1340">                attempt = prepared.attempt();</span>
+<span class="nc" id="L1341">                Map&lt;String, Object&gt; checkout = StripeGateway.createCheckout(secret, currencyCode, amountMinor,</span>
+                    successUrl, cancelUrl, slug, id, attempt);
+<span class="nc" id="L1343">                synchronized (this) {</span>
+<span class="nc" id="L1344">                    Order current = findOrder(id);</span>
+<span class="nc bnc" id="L1345" title="All 6 branches missed.">                    if (current == null || current.status.equals(&quot;CANCELLED&quot;) || current.paymentStatus.equals(&quot;PAID&quot;))</span>
+<span class="nc" id="L1346">                        throw new ApiException(409, &quot;This order can no longer be paid&quot;);</span>
+<span class="nc" id="L1347">                    current.paymentReference = clean(checkout.get(&quot;id&quot;), 100);</span>
+<span class="nc" id="L1348">                    current.paymentStatus = &quot;PENDING&quot;;</span>
+<span class="nc" id="L1349">                    current.updatedAt = System.currentTimeMillis();</span>
+<span class="nc" id="L1350">                    save();</span>
+<span class="nc" id="L1351">                }</span>
+<span class="nc" id="L1352">                return Map.of(&quot;url&quot;, Json.s(checkout.get(&quot;url&quot;)));</span>
+<span class="nc" id="L1353">            } catch (InterruptedException e) {</span>
+<span class="nc" id="L1354">                Thread.currentThread().interrupt();</span>
+<span class="nc" id="L1355">                throw new ApiException(502, &quot;Stripe checkout was interrupted. Please try again.&quot;);</span>
+<span class="nc" id="L1356">            } catch (IOException e) {</span>
+<span class="nc" id="L1357">                throw new ApiException(502, &quot;Could not connect to Stripe. Please try again.&quot;);</span>
+            }
+        }
+    }
+
+    private CheckoutAttempt prepareCheckoutAttempt(int id, String previousSession, String secret, int attempt)
+            throws IOException, InterruptedException {
+<span class="nc bnc" id="L1364" title="All 4 branches missed.">            if (!previousSession.isEmpty() &amp;&amp; !previousSession.startsWith(&quot;cs_&quot;))</span>
+<span class="nc" id="L1365">                throw new ApiException(409, &quot;This order has an unrecognized payment reference. Contact the restaurant.&quot;);</span>
+<span class="nc bnc" id="L1366" title="All 2 branches missed.">            if (previousSession.isEmpty()) {</span>
+<span class="nc" id="L1367">                synchronized (this) {</span>
+<span class="nc" id="L1368">                    Order current = findOrder(id);</span>
+<span class="nc bnc" id="L1369" title="All 6 branches missed.">                    if (current == null || current.status.equals(&quot;CANCELLED&quot;) || current.paymentStatus.equals(&quot;PAID&quot;))</span>
+<span class="nc" id="L1370">                        throw new ApiException(409, &quot;This order can no longer be paid&quot;);</span>
+<span class="nc bnc" id="L1371" title="All 4 branches missed.">                    if (current.paymentReference.isEmpty() &amp;&amp; current.stripeCheckoutAttempt == 0) {</span>
+<span class="nc" id="L1372">                        current.stripeCheckoutAttempt = 1;</span>
+<span class="nc" id="L1373">                        current.updatedAt = System.currentTimeMillis();</span>
+<span class="nc" id="L1374">                        save();</span>
+                    }
+<span class="nc" id="L1376">                    return new CheckoutAttempt(current.stripeCheckoutAttempt, &quot;&quot;);</span>
+                }
+            }
+
+<span class="nc" id="L1380">            Map&lt;String, Object&gt; existing = StripeGateway.getCheckout(secret, previousSession);</span>
+<span class="nc bnc" id="L1381" title="All 2 branches missed.">            if (existing == null)</span>
+<span class="nc" id="L1382">                throw new ApiException(502, &quot;Could not verify the previous Stripe checkout. Contact the restaurant before retrying.&quot;);</span>
+<span class="nc" id="L1383">            String checkoutStatus = Json.s(existing.get(&quot;status&quot;));</span>
+<span class="nc bnc" id="L1384" title="All 2 branches missed.">            if (checkoutStatus.equals(&quot;open&quot;)) {</span>
+<span class="nc bnc" id="L1385" title="All 2 branches missed.">                if (Json.s(existing.get(&quot;url&quot;)).isEmpty())</span>
+<span class="nc" id="L1386">                    throw new ApiException(502, &quot;Stripe returned an invalid checkout session&quot;);</span>
+<span class="nc" id="L1387">                synchronized (this) {</span>
+<span class="nc" id="L1388">                    Order current = findOrder(id);</span>
+<span class="nc bnc" id="L1389" title="All 6 branches missed.">                    if (current == null || current.status.equals(&quot;CANCELLED&quot;) || current.paymentStatus.equals(&quot;PAID&quot;))</span>
+<span class="nc" id="L1390">                        throw new ApiException(409, &quot;This order can no longer be paid&quot;);</span>
+<span class="nc bnc" id="L1391" title="All 2 branches missed.">                    if (previousSession.equals(current.paymentReference))</span>
+<span class="nc" id="L1392">                        return new CheckoutAttempt(attempt, Json.s(existing.get(&quot;url&quot;)));</span>
+<span class="nc" id="L1393">                }</span>
+            }
+<span class="nc bnc" id="L1395" title="All 2 branches missed.">            if (checkoutStatus.equals(&quot;complete&quot;)) {</span>
+<span class="nc bnc" id="L1396" title="All 2 branches missed.">                if (Json.s(existing.get(&quot;payment_status&quot;)).equals(&quot;paid&quot;)) {</span>
+<span class="nc" id="L1397">                    synchronized (this) {</span>
+<span class="nc" id="L1398">                        Order current = findOrder(id);</span>
+<span class="nc bnc" id="L1399" title="All 4 branches missed.">                        if (current != null &amp;&amp; previousSession.equals(current.paymentReference))</span>
+<span class="nc" id="L1400">                            confirmStripeWebhook(Map.of(&quot;type&quot;, &quot;checkout.session.completed&quot;,</span>
+<span class="nc" id="L1401">                                &quot;data&quot;, Map.of(&quot;object&quot;, existing)));</span>
+<span class="nc" id="L1402">                    }</span>
+<span class="nc" id="L1403">                    throw new ApiException(409, &quot;Stripe has completed this payment. Refresh the order status.&quot;);</span>
+                }
+<span class="nc" id="L1405">                return resetFailedCheckoutAttempt(id, previousSession);</span>
+            }
+<span class="nc bnc" id="L1407" title="All 2 branches missed.">            if (checkoutStatus.equals(&quot;expired&quot;))</span>
+<span class="nc" id="L1408">                return resetExpiredCheckoutAttempt(id, previousSession);</span>
+<span class="nc" id="L1409">            throw new ApiException(502, &quot;Stripe returned an unexpected checkout status. Contact the restaurant.&quot;);</span>
+        }
+
+    private CheckoutAttempt resetFailedCheckoutAttempt(int id, String previousSession) {
+<span class="nc" id="L1413">            synchronized (this) {</span>
+<span class="nc" id="L1414">                Order current = findOrder(id);</span>
+<span class="nc bnc" id="L1415" title="All 4 branches missed.">                if (current == null || !previousSession.equals(current.paymentReference))</span>
+<span class="nc" id="L1416">                    throw new ApiException(409, &quot;The checkout session changed. Please try again.&quot;);</span>
+<span class="nc bnc" id="L1417" title="All 2 branches missed.">                if (!current.paymentStatus.equals(&quot;FAILED&quot;))</span>
+<span class="nc" id="L1418">                    throw new ApiException(409, &quot;This Stripe payment is still processing. Wait for confirmation before retrying.&quot;);</span>
+<span class="nc" id="L1419">                return resetCheckoutAttempt(current);</span>
+            }
+        }
+
+    private CheckoutAttempt resetExpiredCheckoutAttempt(int id, String previousSession) {
+<span class="nc" id="L1424">            synchronized (this) {</span>
+<span class="nc" id="L1425">                Order current = findOrder(id);</span>
+<span class="nc bnc" id="L1426" title="All 6 branches missed.">                if (current == null || current.status.equals(&quot;CANCELLED&quot;) || current.paymentStatus.equals(&quot;PAID&quot;))</span>
+<span class="nc" id="L1427">                    throw new ApiException(409, &quot;This order can no longer be paid&quot;);</span>
+<span class="nc bnc" id="L1428" title="All 2 branches missed.">                if (!previousSession.equals(current.paymentReference))</span>
+<span class="nc" id="L1429">                    throw new ApiException(409, &quot;The checkout session changed. Please try again.&quot;);</span>
+<span class="nc" id="L1430">                return resetCheckoutAttempt(current);</span>
+            }
+        }
+
+    private CheckoutAttempt resetCheckoutAttempt(Order order) {
+<span class="nc" id="L1435">            order.paymentReference = &quot;&quot;;</span>
+<span class="nc" id="L1436">            order.stripeCheckoutAttempt++;</span>
+<span class="nc" id="L1437">            order.updatedAt = System.currentTimeMillis();</span>
+<span class="nc" id="L1438">            save();</span>
+<span class="nc" id="L1439">            return new CheckoutAttempt(order.stripeCheckoutAttempt, &quot;&quot;);</span>
+        }
+
+<span class="nc" id="L1442">    private record CheckoutAttempt(int attempt, String url) {}</span>
+
+    public synchronized Map&lt;String, Object&gt; confirmStripeWebhook(Map&lt;String, Object&gt; event) {
+<span class="fc" id="L1445">        String type = Json.s(event.get(&quot;type&quot;));</span>
+<span class="pc bpc" id="L1446" title="1 of 2 branches missed.">        if (type.equals(&quot;refund.updated&quot;)) return confirmStripeRefundWebhook(event);</span>
+<span class="pc bpc" id="L1447" title="1 of 4 branches missed.">        if (!type.equals(&quot;checkout.session.completed&quot;) &amp;&amp; !type.equals(&quot;checkout.session.async_payment_succeeded&quot;)</span>
+<span class="pc bpc" id="L1448" title="1 of 2 branches missed.">                &amp;&amp; !type.equals(&quot;checkout.session.async_payment_failed&quot;))</span>
+<span class="fc" id="L1449">            return Map.of(&quot;received&quot;, true);</span>
+<span class="fc" id="L1450">        Map&lt;String, Object&gt; data = StripeGateway.object(event.get(&quot;data&quot;));</span>
+<span class="fc" id="L1451">        Map&lt;String, Object&gt; checkout = StripeGateway.object(data.get(&quot;object&quot;));</span>
+<span class="fc" id="L1452">        Map&lt;String, Object&gt; metadata = StripeGateway.object(checkout.get(&quot;metadata&quot;));</span>
+        int orderId;
+<span class="fc" id="L1454">        try { orderId = Integer.parseInt(Json.s(metadata.get(&quot;order_id&quot;))); }</span>
+<span class="fc" id="L1455">        catch (NumberFormatException e) { throw new ApiException(400, &quot;Stripe event is missing its order reference&quot;); }</span>
+<span class="pc bpc" id="L1456" title="1 of 2 branches missed.">        if (!slug.equals(Json.s(metadata.get(&quot;restaurant_slug&quot;)))) throw new ApiException(400, &quot;Stripe event restaurant does not match&quot;);</span>
+<span class="nc" id="L1457">        Order o = findOrder(orderId);</span>
+<span class="nc bnc" id="L1458" title="All 4 branches missed.">        if (o == null || !o.paymentReference.equals(Json.s(checkout.get(&quot;id&quot;))))</span>
+<span class="nc" id="L1459">            return Map.of(&quot;received&quot;, true);</span>
+<span class="nc bnc" id="L1460" title="All 2 branches missed.">        if (!isStripePaymentMethod(o.paymentMethod))</span>
+<span class="nc" id="L1461">            throw new ApiException(400, &quot;Stripe event does not match a Stripe order&quot;);</span>
+<span class="nc bnc" id="L1462" title="All 2 branches missed.">        if (o.paymentStatus.equals(&quot;PAID&quot;)) return Map.of(&quot;received&quot;, true);</span>
+<span class="nc" id="L1463">        String status = Json.s(checkout.get(&quot;payment_status&quot;));</span>
+<span class="nc bnc" id="L1464" title="All 2 branches missed.">        if (type.equals(&quot;checkout.session.async_payment_failed&quot;)) {</span>
+<span class="nc" id="L1465">            o.paymentStatus = &quot;FAILED&quot;;</span>
+        } else {
+<span class="nc" id="L1467">            long amount = Math.round(Json.n0(checkout.get(&quot;amount_total&quot;)));</span>
+<span class="nc" id="L1468">            String currencyCode = clean(merchantValue(&quot;STRIPE_CURRENCY&quot;), 3).toLowerCase(Locale.ROOT);</span>
+<span class="nc bnc" id="L1469" title="All 2 branches missed.">            if (!status.equals(&quot;paid&quot;)) return Map.of(&quot;received&quot;, true);</span>
+<span class="nc bnc" id="L1470" title="All 2 branches missed.">            if (amount != stripeMinorUnits(o.total, currencyCode)</span>
+<span class="nc bnc" id="L1471" title="All 2 branches missed.">                    || !currencyCode.equals(Json.s(checkout.get(&quot;currency&quot;)).toLowerCase(Locale.ROOT)))</span>
+<span class="nc" id="L1472">                throw new ApiException(400, &quot;Stripe payment amount, currency or status does not match this order&quot;);</span>
+<span class="nc" id="L1473">            o.paymentStatus = &quot;PAID&quot;;</span>
+<span class="nc" id="L1474">            o.paidAt = System.currentTimeMillis();</span>
+        }
+<span class="nc" id="L1476">        o.updatedAt = System.currentTimeMillis();</span>
+<span class="nc" id="L1477">        save();</span>
+<span class="nc" id="L1478">        return Map.of(&quot;received&quot;, true);</span>
+    }
+
+    private Map&lt;String, Object&gt; confirmStripeRefundWebhook(Map&lt;String, Object&gt; event) {
+<span class="nc" id="L1482">        Map&lt;String, Object&gt; data = StripeGateway.object(event.get(&quot;data&quot;));</span>
+<span class="nc" id="L1483">        Map&lt;String, Object&gt; refund = StripeGateway.object(data.get(&quot;object&quot;));</span>
+<span class="nc" id="L1484">        Map&lt;String, Object&gt; metadata = StripeGateway.object(refund.get(&quot;metadata&quot;));</span>
+<span class="nc" id="L1485">        String refundId = Json.s(metadata.get(&quot;tableturn_refund_id&quot;));</span>
+<span class="nc" id="L1486">        Map&lt;String, Object&gt; record = null;</span>
+<span class="nc bnc" id="L1487" title="All 2 branches missed.">        for (Map&lt;String, Object&gt; candidate : refunds)</span>
+<span class="nc bnc" id="L1488" title="All 2 branches missed.">            if (refundId.equals(Json.s(candidate.get(&quot;id&quot;)))) { record = candidate; break; }</span>
+<span class="nc bnc" id="L1489" title="All 4 branches missed.">        if (record == null || Json.n0(record.get(&quot;orderId&quot;)) != Json.n0(metadata.get(&quot;tableturn_order_id&quot;))</span>
+<span class="nc bnc" id="L1490" title="All 2 branches missed.">                || !Json.s(record.get(&quot;stripeRefundId&quot;)).equals(Json.s(refund.get(&quot;id&quot;))))</span>
+<span class="nc" id="L1491">            return Map.of(&quot;received&quot;, true);</span>
+<span class="nc bnc" id="L1492" title="All 2 branches missed.">        if (!&quot;PROCESSING&quot;.equals(Json.s(record.get(&quot;status&quot;)))) return Map.of(&quot;received&quot;, true);</span>
+<span class="nc" id="L1493">        String status = Json.s(refund.get(&quot;status&quot;));</span>
+<span class="nc bnc" id="L1494" title="All 2 branches missed.">        if (status.equals(&quot;succeeded&quot;)) {</span>
+<span class="nc" id="L1495">            int orderId = (int) Json.n0(record.get(&quot;orderId&quot;));</span>
+<span class="nc" id="L1496">            Order order = findOrder(orderId);</span>
+<span class="nc" id="L1497">            String currencyCode = clean(merchantValue(&quot;STRIPE_CURRENCY&quot;), 3).toLowerCase(Locale.ROOT);</span>
+<span class="nc bnc" id="L1498" title="All 4 branches missed.">            if (order == null || Math.round(Json.n0(refund.get(&quot;amount&quot;))) != stripeMinorUnits(Json.n0(record.get(&quot;amount&quot;)), currencyCode)</span>
+<span class="nc bnc" id="L1499" title="All 2 branches missed.">                    || !currencyCode.equals(Json.s(refund.get(&quot;currency&quot;)).toLowerCase(Locale.ROOT)))</span>
+<span class="nc" id="L1500">                throw new ApiException(400, &quot;Stripe refund amount or currency does not match the refund request&quot;);</span>
+<span class="nc" id="L1501">            refundPayment(orderId, Json.n0(record.get(&quot;amount&quot;)));</span>
+<span class="nc" id="L1502">            record.put(&quot;status&quot;, &quot;REFUNDED&quot;);</span>
+<span class="nc" id="L1503">            record.put(&quot;completedAt&quot;, System.currentTimeMillis());</span>
+<span class="nc bnc" id="L1504" title="All 4 branches missed.">        } else if (status.equals(&quot;failed&quot;) || status.equals(&quot;canceled&quot;)) {</span>
+<span class="nc" id="L1505">            record.put(&quot;status&quot;, &quot;FAILED&quot;);</span>
+        } else {
+<span class="nc" id="L1507">            return Map.of(&quot;received&quot;, true);</span>
+        }
+<span class="nc" id="L1509">        record.put(&quot;updatedAt&quot;, System.currentTimeMillis());</span>
+<span class="nc" id="L1510">        audit(&quot;stripe&quot;, &quot;REFUND_&quot; + status.toUpperCase(Locale.ROOT), refundId, Map.of(&quot;status&quot;, record.get(&quot;status&quot;)));</span>
+<span class="nc" id="L1511">        save();</span>
+<span class="nc" id="L1512">        return Map.of(&quot;received&quot;, true);</span>
+    }
+
+    private static long stripeMinorUnits(double amount, String currencyCode) {
+<span class="nc" id="L1516">        Set&lt;String&gt; zeroDecimal = Set.of(&quot;bif&quot;,&quot;clp&quot;,&quot;djf&quot;,&quot;gnf&quot;,&quot;jpy&quot;,&quot;kmf&quot;,&quot;krw&quot;,&quot;mga&quot;,&quot;pyg&quot;,</span>
+            &quot;rwf&quot;,&quot;ugx&quot;,&quot;vnd&quot;,&quot;vuv&quot;,&quot;xaf&quot;,&quot;xof&quot;,&quot;xpf&quot;);
+<span class="nc" id="L1518">        Set&lt;String&gt; threeDecimal = Set.of(&quot;bhd&quot;,&quot;jod&quot;,&quot;kwd&quot;,&quot;omr&quot;,&quot;tnd&quot;);</span>
+<span class="nc bnc" id="L1519" title="All 4 branches missed.">        int exponent = zeroDecimal.contains(currencyCode) ? 0 : threeDecimal.contains(currencyCode) ? 3 : 2;</span>
+<span class="nc" id="L1520">        double scaled = amount * Math.pow(10, exponent);</span>
+<span class="nc" id="L1521">        long minor = Math.round(scaled);</span>
+<span class="nc bnc" id="L1522" title="All 4 branches missed.">        if (!Double.isFinite(scaled) || Math.abs(scaled - minor) &gt; 0.0001)</span>
+<span class="nc" id="L1523">            throw new ApiException(400, &quot;The order total cannot be represented in the configured Stripe currency&quot;);</span>
+<span class="nc" id="L1524">        return minor;</span>
+    }
+
+    public Map&lt;String, Object&gt; processStripeWebhook(String payload, String signature) {
+        String secret;
+<span class="fc" id="L1529">        synchronized (this) { secret = clean(merchantValue(&quot;STRIPE_WEBHOOK_SECRET&quot;), 300); }</span>
+<span class="pc bpc" id="L1530" title="1 of 2 branches missed.">        if (secret.isEmpty()) throw new ApiException(400, &quot;Stripe webhook signing secret is not configured&quot;);</span>
+<span class="nc" id="L1531">        Map&lt;String, Object&gt; event = StripeGateway.verifiedEvent(payload, signature, secret);</span>
+<span class="nc bnc" id="L1532" title="All 2 branches missed.">        if (&quot;refund.updated&quot;.equals(Json.s(event.get(&quot;type&quot;)))) {</span>
+<span class="nc" id="L1533">            Map&lt;String, Object&gt; data = StripeGateway.object(event.get(&quot;data&quot;));</span>
+<span class="nc" id="L1534">            Map&lt;String, Object&gt; refund = StripeGateway.object(data.get(&quot;object&quot;));</span>
+<span class="nc" id="L1535">            String refundId = Json.s(StripeGateway.object(refund.get(&quot;metadata&quot;)).get(&quot;tableturn_refund_id&quot;));</span>
+<span class="nc" id="L1536">            synchronized (externalPaymentLock(&quot;refund:&quot; + refundId)) {</span>
+<span class="nc" id="L1537">                synchronized (this) { return confirmStripeWebhook(event); }</span>
+            }
+        }
+<span class="nc" id="L1540">        synchronized (this) { return confirmStripeWebhook(event); }</span>
+    }
+
+    public synchronized Map&lt;String, Object&gt; refundPayment(int id, double amount) {
+<span class="fc" id="L1544">        Order o = findOrder(id);</span>
+<span class="fc bfc" id="L1545" title="All 2 branches covered.">        if (o == null) throw new ApiException(404, &quot;Order not found&quot;);</span>
+<span class="pc bpc" id="L1546" title="3 of 4 branches missed.">        if (!o.paymentStatus.equals(&quot;PAID&quot;) &amp;&amp; !o.paymentStatus.equals(&quot;PARTIALLY_REFUNDED&quot;))</span>
+<span class="nc" id="L1547">            throw new ApiException(400, &quot;Only a paid order can be refunded&quot;);</span>
+<span class="fc bfc" id="L1548" title="All 4 branches covered.">        if (!(amount &gt; 0 &amp;&amp; amount &lt;= o.total - o.refundedAmount + 0.0001))</span>
+<span class="fc" id="L1549">            throw new ApiException(400, &quot;Refund amount exceeds the remaining refundable amount&quot;);</span>
+<span class="fc" id="L1550">        o.refundedAmount = r2(o.refundedAmount + amount);</span>
+<span class="pc bpc" id="L1551" title="1 of 2 branches missed.">        o.paymentStatus = o.refundedAmount + 0.0001 &gt;= o.total ? &quot;REFUNDED&quot; : &quot;PARTIALLY_REFUNDED&quot;;</span>
+<span class="fc" id="L1552">        o.updatedAt = System.currentTimeMillis();</span>
+<span class="fc" id="L1553">        save();</span>
+<span class="fc" id="L1554">        return o.toMap();</span>
+    }
+
+    public synchronized Map&lt;String, Object&gt; reports(Map&lt;String, String&gt; filters) {
+<span class="fc" id="L1558">        int total = 0, completed = 0, cancelled = 0, pending = 0;</span>
+<span class="fc" id="L1559">        double sales = 0;</span>
+<span class="fc" id="L1560">        Map&lt;String, Integer&gt; categories = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L1561">        Map&lt;String, Integer&gt; methods = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L1562">        Map&lt;String, Integer&gt; topItems = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L1563">        Map&lt;Integer, Integer&gt; peakHours = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L1564">        Map&lt;String, Double&gt; typeSales = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L1565">        Map&lt;String, Integer&gt; tableTurns = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L1566">        int dine = 0, parcel = 0;</span>
+<span class="fc bfc" id="L1567" title="All 2 branches covered.">        for (Order o : orders) {</span>
+<span class="fc" id="L1568">            String from = filters.getOrDefault(&quot;from&quot;, &quot;&quot;);</span>
+<span class="fc" id="L1569">            String to = filters.getOrDefault(&quot;to&quot;, &quot;&quot;);</span>
+<span class="fc" id="L1570">            String method = filters.getOrDefault(&quot;method&quot;, &quot;&quot;);</span>
+<span class="pc bpc" id="L1571" title="1 of 4 branches missed.">            if (!from.isEmpty() &amp;&amp; o.createdAt &lt; parseDate(from, false)) continue;</span>
+<span class="pc bpc" id="L1572" title="1 of 4 branches missed.">            if (!to.isEmpty() &amp;&amp; o.createdAt &gt; parseDate(to, true)) continue;</span>
+<span class="pc bpc" id="L1573" title="3 of 4 branches missed.">            if (!method.isEmpty() &amp;&amp; !o.paymentMethod.equalsIgnoreCase(method)) continue;</span>
+<span class="fc" id="L1574">            total++;</span>
+<span class="fc bfc" id="L1575" title="All 2 branches covered.">            if (o.status.equals(&quot;COMPLETED&quot;)) {</span>
+<span class="fc" id="L1576">                completed++;</span>
+<span class="fc" id="L1577">                double net = o.total - o.refundedAmount;</span>
+<span class="fc" id="L1578">                sales += net;</span>
+<span class="fc" id="L1579">                typeSales.merge(o.type, net, Double::sum);</span>
+<span class="pc bpc" id="L1580" title="1 of 4 branches missed.">                if (o.type.equals(&quot;DINE_IN&quot;) &amp;&amp; !o.table.isBlank()) {</span>
+<span class="fc" id="L1581">                    tableTurns.merge(o.table + &quot;:&quot; + new Date(o.createdAt).toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate(), 1, Integer::sum);</span>
+                }
+            }
+<span class="pc bpc" id="L1584" title="1 of 2 branches missed.">            if (o.status.equals(&quot;CANCELLED&quot;)) cancelled++;</span>
+<span class="pc bpc" id="L1585" title="1 of 4 branches missed.">            if (!o.status.equals(&quot;COMPLETED&quot;) &amp;&amp; !o.status.equals(&quot;CANCELLED&quot;)) pending++;</span>
+<span class="fc bfc" id="L1586" title="All 2 branches covered.">            if (o.type.equals(&quot;DINE_IN&quot;)) dine++; else parcel++;</span>
+<span class="pc bpc" id="L1587" title="1 of 2 branches missed.">            methods.merge(o.paymentMethod.isEmpty() ? &quot;CASH&quot; : o.paymentMethod, 1, Integer::sum);</span>
+<span class="fc" id="L1588">            java.time.LocalDateTime created = java.time.Instant.ofEpochMilli(o.createdAt).atZone(java.time.ZoneId.systemDefault()).toLocalDateTime();</span>
+<span class="fc" id="L1589">            peakHours.merge(created.getHour(), 1, Integer::sum);</span>
+<span class="fc bfc" id="L1590" title="All 2 branches covered.">            for (OrderItem i : o.items) {</span>
+<span class="fc" id="L1591">                MenuItem mi = findMenu(i.itemId);</span>
+<span class="fc bfc" id="L1592" title="All 2 branches covered.">                String c = mi == null ? &quot;Uncategorized&quot; : mi.category;</span>
+<span class="fc" id="L1593">                categories.merge(c, i.qty, Integer::sum);</span>
+<span class="fc bfc" id="L1594" title="All 2 branches covered.">                topItems.merge(mi == null ? &quot;Unknown item&quot; : mi.name, i.qty, Integer::sum);</span>
+<span class="fc" id="L1595">            }</span>
+<span class="fc" id="L1596">        }</span>
+<span class="fc" id="L1597">        Map&lt;String, Object&gt; r = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L1598">        r.put(&quot;totalOrders&quot;, total); r.put(&quot;completed&quot;, completed); r.put(&quot;cancelled&quot;, cancelled); r.put(&quot;pending&quot;, pending);</span>
+<span class="fc" id="L1599">        r.put(&quot;totalSales&quot;, r2(sales)); r.put(&quot;dineIn&quot;, dine); r.put(&quot;parcel&quot;, parcel);</span>
+<span class="fc" id="L1600">        r.put(&quot;paymentMethods&quot;, methods); r.put(&quot;categories&quot;, categories);</span>
+<span class="fc" id="L1601">        r.put(&quot;topItems&quot;, topItems);</span>
+<span class="pc bpc" id="L1602" title="1 of 2 branches missed.">        r.put(&quot;averageOrder&quot;, r2(completed == 0 ? 0 : sales / completed));</span>
+<span class="fc" id="L1603">        r.put(&quot;parcelSales&quot;, r2(typeSales.getOrDefault(&quot;PARCEL&quot;, 0d)));</span>
+<span class="fc" id="L1604">        r.put(&quot;dineInSales&quot;, r2(typeSales.getOrDefault(&quot;DINE_IN&quot;, 0d)));</span>
+<span class="fc" id="L1605">        r.put(&quot;tableTurnover&quot;, tableTurns.values().stream().mapToInt(Integer::intValue).sum());</span>
+<span class="fc" id="L1606">        int peakHour = peakHours.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(-1);</span>
+<span class="pc bpc" id="L1607" title="1 of 2 branches missed.">        r.put(&quot;peakHour&quot;, peakHour &lt; 0 ? &quot;-&quot; : String.format(Locale.ROOT, &quot;%02d:00&quot;, peakHour));</span>
+<span class="fc" id="L1608">        return r;</span>
+    }
+
+    // ===================== complete payment management =====================
+    public synchronized Map&lt;String, Object&gt; paymentMethods() {
+<span class="fc" id="L1613">        Map&lt;String, Object&gt; r = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L1614">        r.put(&quot;methods&quot;, paymentMethods);</span>
+<span class="fc" id="L1615">        Map&lt;String, Boolean&gt; configured = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L1616" title="All 2 branches covered.">        for (String k : paymentMethods.keySet()) configured.put(k, paymentMethodConfigured(k));</span>
+<span class="fc" id="L1617">        r.put(&quot;configured&quot;, configured);</span>
+<span class="fc" id="L1618">        return r;</span>
+    }
+
+    private boolean paymentMethodConfigured(String method) {
+<span class="fc bfc" id="L1622" title="All 2 branches covered.">        if (method.equals(&quot;CASH&quot;)) return true;</span>
+<span class="fc bfc" id="L1623" title="All 4 branches covered.">        if (method.equals(&quot;JAZZCASH&quot;) || method.equals(&quot;EASYPAISA&quot;))</span>
+<span class="fc bfc" id="L1624" title="All 2 branches covered.">            return !clean(merchantValue(method + &quot;_ACCOUNT_NUMBER&quot;), 1).isEmpty();</span>
+<span class="pc bpc" id="L1625" title="1 of 2 branches missed.">        if (isStripePaymentMethod(method))</span>
+<span class="fc" id="L1626">            return stripePaymentConfigured();</span>
+<span class="nc" id="L1627">        return false;</span>
+    }
+
+    private boolean stripePaymentConfigured() {
+<span class="pc bpc" id="L1631" title="1 of 2 branches missed.">        return !clean(merchantValue(&quot;STRIPE_SECRET_KEY&quot;), 1).isEmpty()</span>
+<span class="nc bnc" id="L1632" title="All 2 branches missed.">            &amp;&amp; !clean(merchantValue(&quot;STRIPE_WEBHOOK_SECRET&quot;), 1).isEmpty()</span>
+<span class="nc bnc" id="L1633" title="All 2 branches missed.">            &amp;&amp; !clean(merchantValue(&quot;STRIPE_PUBLIC_BASE_URL&quot;), 1).isEmpty()</span>
+<span class="pc bnc" id="L1634" title="All 2 branches missed.">            &amp;&amp; clean(merchantValue(&quot;STRIPE_CURRENCY&quot;), 3).matches(&quot;(?i)[a-z]{3}&quot;);</span>
+    }
+
+    private static boolean isStripePaymentMethod(String method) {
+<span class="fc bfc" id="L1638" title="All 6 branches covered.">        return method.equals(&quot;DEBIT_CARD&quot;) || method.equals(&quot;CREDIT_CARD&quot;) || method.equals(&quot;ONLINE&quot;);</span>
+    }
+
+    public synchronized Map&lt;String, Object&gt; setPaymentMethod(String method, boolean enabled, String actor) {
+<span class="fc" id="L1642">        method = method.toUpperCase();</span>
+<span class="fc bfc" id="L1643" title="All 2 branches covered.">        if (!paymentMethods.containsKey(method)) throw new ApiException(400, &quot;Unknown payment method&quot;);</span>
+<span class="pc bpc" id="L1644" title="3 of 4 branches missed.">        if (method.equals(&quot;CASH&quot;) &amp;&amp; !enabled) throw new ApiException(400, &quot;Cash is the mandatory fallback payment method&quot;);</span>
+<span class="pc bpc" id="L1645" title="1 of 4 branches missed.">        if (enabled &amp;&amp; !paymentMethodConfigured(method))</span>
+<span class="fc" id="L1646">            throw new ApiException(400, &quot;Configure this payment method before enabling it&quot;);</span>
+<span class="fc" id="L1647">        paymentMethods.put(method, enabled);</span>
+<span class="fc" id="L1648">        audit(actor, &quot;PAYMENT_METHOD_UPDATED&quot;, method, Map.of(&quot;enabled&quot;, enabled));</span>
+<span class="fc" id="L1649">        save();</span>
+<span class="fc" id="L1650">        return paymentMethods();</span>
+    }
+
+    public synchronized List&lt;Object&gt; transactions(Map&lt;String, String&gt; filters) {
+<span class="fc" id="L1654">        List&lt;Object&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L1655" title="All 2 branches covered.">        for (int i = orders.size() - 1; i &gt;= 0; i--) {</span>
+<span class="fc" id="L1656">            Order o = orders.get(i);</span>
+<span class="pc bpc" id="L1657" title="1 of 2 branches missed.">            String method = o.paymentMethod.isEmpty() ? &quot;CASH&quot; : o.paymentMethod;</span>
+<span class="fc" id="L1658">            String query = filters.getOrDefault(&quot;query&quot;, &quot;&quot;).toLowerCase();</span>
+<span class="fc" id="L1659">            String methodFilter = filters.getOrDefault(&quot;method&quot;, &quot;&quot;);</span>
+<span class="fc" id="L1660">            String statusFilter = filters.getOrDefault(&quot;status&quot;, &quot;&quot;);</span>
+<span class="pc bpc" id="L1661" title="3 of 4 branches missed.">            if (!query.isEmpty() &amp;&amp; !(&quot;TT-&quot; + o.id).toLowerCase().contains(query)</span>
+<span class="nc bnc" id="L1662" title="All 4 branches missed.">                &amp;&amp; !String.valueOf(o.id).contains(query)</span>
+<span class="nc bnc" id="L1663" title="All 4 branches missed.">                &amp;&amp; !(o.paymentReference != null &amp;&amp; o.paymentReference.toLowerCase().contains(query))</span>
+<span class="nc bnc" id="L1664" title="All 4 branches missed.">                &amp;&amp; !(o.customerName != null &amp;&amp; o.customerName.toLowerCase().contains(query))</span>
+<span class="nc bnc" id="L1665" title="All 2 branches missed.">                &amp;&amp; !(o.phone != null &amp;&amp; o.phone.contains(query))) continue;</span>
+<span class="pc bpc" id="L1666" title="3 of 4 branches missed.">            if (!methodFilter.isEmpty() &amp;&amp; !method.equalsIgnoreCase(methodFilter)) continue;</span>
+<span class="fc bfc" id="L1667" title="All 4 branches covered.">            if (!statusFilter.isEmpty() &amp;&amp; !o.paymentStatus.equalsIgnoreCase(statusFilter)) continue;</span>
+<span class="fc" id="L1668">            Map&lt;String, Object&gt; t = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L1669">            t.put(&quot;transactionId&quot;, &quot;TT-&quot; + o.id);</span>
+<span class="fc" id="L1670">            t.put(&quot;orderId&quot;, o.id);</span>
+<span class="fc" id="L1671">            t.put(&quot;customerName&quot;, o.customerName);</span>
+<span class="fc" id="L1672">            t.put(&quot;phone&quot;, o.phone);</span>
+<span class="fc" id="L1673">            t.put(&quot;method&quot;, method);</span>
+<span class="fc" id="L1674">            t.put(&quot;amount&quot;, o.total);</span>
+<span class="fc" id="L1675">            t.put(&quot;createdAt&quot;, o.createdAt);</span>
+<span class="fc" id="L1676">            t.put(&quot;status&quot;, o.paymentStatus);</span>
+<span class="fc" id="L1677">            t.put(&quot;reference&quot;, o.paymentReference);</span>
+<span class="fc" id="L1678">            t.put(&quot;refundedAmount&quot;, o.refundedAmount);</span>
+<span class="fc bfc" id="L1679" title="All 4 branches covered.">            t.put(&quot;refundStatus&quot;, o.refundedAmount &lt;= 0 ? &quot;NONE&quot; : o.refundedAmount &gt;= o.total ? &quot;COMPLETED&quot; : &quot;PARTIALLY_REFUNDED&quot;);</span>
+<span class="fc" id="L1680">            result.add(t);</span>
+        }
+<span class="fc" id="L1682">        return result;</span>
+    }
+
+    public synchronized Map&lt;String, Object&gt; paymentOverview() {
+<span class="fc" id="L1686">        double revenue = 0, cash = 0, card = 0, jazz = 0, easypaisa = 0, online = 0, refunds = 0;</span>
+<span class="fc" id="L1687">        int paid = 0, pending = 0, failed = 0;</span>
+<span class="fc" id="L1688">        long day = 86_400_000L, now = System.currentTimeMillis();</span>
+<span class="fc" id="L1689">        double today = 0, week = 0, month = 0;</span>
+<span class="fc bfc" id="L1690" title="All 2 branches covered.">        for (Order o : orders) {</span>
+<span class="fc bfc" id="L1691" title="All 6 branches covered.">            if (o.paymentStatus.equals(&quot;PAID&quot;) || o.paymentStatus.equals(&quot;PARTIALLY_REFUNDED&quot;) || o.paymentStatus.equals(&quot;REFUNDED&quot;)) {</span>
+<span class="fc" id="L1692">                double net = o.total - o.refundedAmount;</span>
+<span class="fc" id="L1693">                revenue += net; paid++;</span>
+<span class="fc" id="L1694">                String m = o.paymentMethod;</span>
+<span class="fc bfc" id="L1695" title="All 2 branches covered.">                if (m.equals(&quot;CASH&quot;)) cash += net;</span>
+<span class="pc bpc" id="L1696" title="1 of 2 branches missed.">                else if (m.contains(&quot;CARD&quot;)) card += net;</span>
+<span class="pc bpc" id="L1697" title="1 of 2 branches missed.">                else if (m.equals(&quot;JAZZCASH&quot;)) jazz += net;</span>
+<span class="nc bnc" id="L1698" title="All 2 branches missed.">                else if (m.equals(&quot;EASYPAISA&quot;)) easypaisa += net;</span>
+<span class="nc" id="L1699">                else online += net;</span>
+<span class="fc bfc" id="L1700" title="All 2 branches covered.">                if (now - o.paidAt &lt;= day) today += net;</span>
+<span class="fc bfc" id="L1701" title="All 2 branches covered.">                if (now - o.paidAt &lt;= 7 * day) week += net;</span>
+<span class="pc bpc" id="L1702" title="1 of 2 branches missed.">                if (now - o.paidAt &lt;= 30 * day) month += net;</span>
+<span class="pc bpc" id="L1703" title="3 of 4 branches missed.">            } else if (o.paymentStatus.equals(&quot;PENDING&quot;) || o.paymentStatus.equals(&quot;UNPAID&quot;)) pending++;</span>
+<span class="nc bnc" id="L1704" title="All 2 branches missed.">            else if (o.paymentStatus.equals(&quot;FAILED&quot;)) failed++;</span>
+<span class="fc" id="L1705">            refunds += o.refundedAmount;</span>
+<span class="fc" id="L1706">        }</span>
+<span class="fc" id="L1707">        Map&lt;String, Object&gt; r = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L1708">        r.put(&quot;revenue&quot;, r2(revenue)); r.put(&quot;cash&quot;, r2(cash)); r.put(&quot;card&quot;, r2(card));</span>
+<span class="fc" id="L1709">        r.put(&quot;jazzCash&quot;, r2(jazz)); r.put(&quot;easyPaisa&quot;, r2(easypaisa)); r.put(&quot;online&quot;, r2(online));</span>
+<span class="fc" id="L1710">        r.put(&quot;refunded&quot;, r2(refunds)); r.put(&quot;paid&quot;, paid); r.put(&quot;pending&quot;, pending); r.put(&quot;failed&quot;, failed);</span>
+<span class="fc" id="L1711">        r.put(&quot;today&quot;, r2(today)); r.put(&quot;week&quot;, r2(week)); r.put(&quot;month&quot;, r2(month));</span>
+<span class="fc" id="L1712">        r.put(&quot;methods&quot;, paymentMethods);</span>
+<span class="fc" id="L1713">        return r;</span>
+    }
+
+    public synchronized Map&lt;String, Object&gt; merchantSettingsView() {
+<span class="fc" id="L1717">        Map&lt;String, Object&gt; r = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L1718">        r.put(&quot;environment&quot;, merchantSettings.getOrDefault(&quot;environment&quot;, &quot;sandbox&quot;));</span>
+<span class="fc" id="L1719">        String baseUrl = merchantValue(&quot;STRIPE_PUBLIC_BASE_URL&quot;);</span>
+<span class="fc" id="L1720">        r.put(&quot;publicBaseUrl&quot;, baseUrl);</span>
+<span class="fc bfc" id="L1721" title="All 2 branches covered.">        r.put(&quot;webhookUrl&quot;, baseUrl.isEmpty() ? &quot;&quot; : baseUrl.replaceAll(&quot;/+$&quot;, &quot;&quot;) + &quot;/api/payment/webhook&quot;</span>
+<span class="pc bpc" id="L1722" title="1 of 2 branches missed.">            + (isDefault ? &quot;&quot; : &quot;?r=&quot; + java.net.URLEncoder.encode(slug, StandardCharsets.UTF_8)));</span>
+<span class="pc bpc" id="L1723" title="1 of 2 branches missed.">        r.put(&quot;jazzCashConfigured&quot;, !clean(merchantValue(&quot;JAZZCASH_ACCOUNT_NUMBER&quot;), 1).isEmpty());</span>
+<span class="fc bfc" id="L1724" title="All 2 branches covered.">        r.put(&quot;easyPaisaConfigured&quot;, !clean(merchantValue(&quot;EASYPAISA_ACCOUNT_NUMBER&quot;), 1).isEmpty());</span>
+<span class="pc bpc" id="L1725" title="1 of 2 branches missed.">        r.put(&quot;stripeSecretConfigured&quot;, !clean(merchantValue(&quot;STRIPE_SECRET_KEY&quot;), 1).isEmpty());</span>
+<span class="pc bpc" id="L1726" title="1 of 2 branches missed.">        r.put(&quot;stripeWebhookConfigured&quot;, !clean(merchantValue(&quot;STRIPE_WEBHOOK_SECRET&quot;), 1).isEmpty());</span>
+<span class="fc" id="L1727">        r.put(&quot;cardConfigured&quot;, paymentMethodConfigured(&quot;CREDIT_CARD&quot;));</span>
+<span class="fc" id="L1728">        r.put(&quot;onlineConfigured&quot;, paymentMethodConfigured(&quot;ONLINE&quot;));</span>
+<span class="fc" id="L1729">        r.put(&quot;stripeCurrency&quot;, merchantValue(&quot;STRIPE_CURRENCY&quot;));</span>
+<span class="fc" id="L1730">        r.put(&quot;credentialsStoredServerSide&quot;, true);</span>
+<span class="fc" id="L1731">        r.put(&quot;jazzCashAccountName&quot;, merchantValue(&quot;JAZZCASH_ACCOUNT_NAME&quot;));</span>
+<span class="fc" id="L1732">        r.put(&quot;jazzCashAccountNumber&quot;, merchantValue(&quot;JAZZCASH_ACCOUNT_NUMBER&quot;));</span>
+<span class="fc" id="L1733">        r.put(&quot;jazzCashInstructions&quot;, merchantValue(&quot;JAZZCASH_INSTRUCTIONS&quot;));</span>
+<span class="fc" id="L1734">        r.put(&quot;easyPaisaAccountName&quot;, merchantValue(&quot;EASYPAISA_ACCOUNT_NAME&quot;));</span>
+<span class="fc" id="L1735">        r.put(&quot;easyPaisaAccountNumber&quot;, merchantValue(&quot;EASYPAISA_ACCOUNT_NUMBER&quot;));</span>
+<span class="fc" id="L1736">        r.put(&quot;easyPaisaInstructions&quot;, merchantValue(&quot;EASYPAISA_INSTRUCTIONS&quot;));</span>
+<span class="fc" id="L1737">        return r;</span>
+    }
+
+    public synchronized Map&lt;String, Object&gt; updateMerchantSettings(Map&lt;String, Object&gt; in, String actor) {
+<span class="fc" id="L1741">        String[] secrets = {&quot;STRIPE_SECRET_KEY&quot;, &quot;STRIPE_WEBHOOK_SECRET&quot;};</span>
+<span class="fc bfc" id="L1742" title="All 2 branches covered.">        for (String k : secrets) {</span>
+<span class="fc" id="L1743">            String value = clean(in.get(k), 300);</span>
+<span class="pc bpc" id="L1744" title="1 of 2 branches missed.">            if (!value.isEmpty()) merchantSettings.put(k, value);</span>
+        }
+<span class="fc" id="L1746">        String[] walletFields = {&quot;JAZZCASH_ACCOUNT_NAME&quot;,&quot;JAZZCASH_ACCOUNT_NUMBER&quot;,&quot;JAZZCASH_INSTRUCTIONS&quot;,</span>
+            &quot;EASYPAISA_ACCOUNT_NAME&quot;,&quot;EASYPAISA_ACCOUNT_NUMBER&quot;,&quot;EASYPAISA_INSTRUCTIONS&quot;};
+<span class="fc bfc" id="L1748" title="All 4 branches covered.">        for (String k : walletFields) if (in.containsKey(k)) merchantSettings.put(k, clean(in.get(k), 200));</span>
+<span class="pc bpc" id="L1749" title="1 of 2 branches missed.">        if (in.containsKey(&quot;environment&quot;)) merchantSettings.put(&quot;environment&quot;, clean(in.get(&quot;environment&quot;), 20));</span>
+<span class="fc bfc" id="L1750" title="All 2 branches covered.">        if (in.containsKey(&quot;STRIPE_PUBLIC_BASE_URL&quot;)) {</span>
+<span class="fc" id="L1751">            String base = clean(in.get(&quot;STRIPE_PUBLIC_BASE_URL&quot;), 300);</span>
+<span class="pc bpc" id="L1752" title="1 of 2 branches missed.">            if (!base.isEmpty()) {</span>
+                try {
+<span class="fc" id="L1754">                    java.net.URI uri = java.net.URI.create(base);</span>
+<span class="pc bpc" id="L1755" title="1 of 4 branches missed.">                    if (!&quot;https&quot;.equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null</span>
+<span class="pc bpc" id="L1756" title="3 of 6 branches missed.">                            || uri.getRawUserInfo() != null || uri.getRawQuery() != null || uri.getRawFragment() != null</span>
+<span class="pc bpc" id="L1757" title="4 of 6 branches missed.">                            || (uri.getRawPath() != null &amp;&amp; !uri.getRawPath().isEmpty() &amp;&amp; !uri.getRawPath().equals(&quot;/&quot;)))</span>
+<span class="fc" id="L1758">                        throw new ApiException(400, &quot;Public website URL must be an HTTPS site origin without query or fragment&quot;);</span>
+<span class="nc" id="L1759">                } catch (IllegalArgumentException e) {</span>
+<span class="nc" id="L1760">                    throw new ApiException(400, &quot;Public website URL is invalid&quot;);</span>
+<span class="fc" id="L1761">                }</span>
+            }
+<span class="fc" id="L1763">            merchantSettings.put(&quot;STRIPE_PUBLIC_BASE_URL&quot;, base.replaceAll(&quot;/+$&quot;, &quot;&quot;));</span>
+        }
+<span class="fc bfc" id="L1765" title="All 2 branches covered.">        if (in.containsKey(&quot;STRIPE_CURRENCY&quot;)) {</span>
+<span class="fc" id="L1766">            String code = clean(in.get(&quot;STRIPE_CURRENCY&quot;), 3).toLowerCase(Locale.ROOT);</span>
+<span class="fc bfc" id="L1767" title="All 2 branches covered.">            if (!code.matches(&quot;[a-z]{3}&quot;)) throw new ApiException(400, &quot;Stripe currency must be a 3-letter ISO currency code&quot;);</span>
+<span class="fc" id="L1768">            merchantSettings.put(&quot;STRIPE_CURRENCY&quot;, code);</span>
+        }
+<span class="fc" id="L1770">        audit(actor, &quot;MERCHANT_SETTINGS_UPDATED&quot;, &quot;MERCHANT&quot;, Map.of(&quot;changed&quot;, true));</span>
+<span class="fc" id="L1771">        save();</span>
+<span class="fc" id="L1772">        return merchantSettingsView();</span>
+    }
+
+    public synchronized Map&lt;String, Object&gt; requestRefund(int orderId, double amount, String reason, String actor) {
+<span class="fc" id="L1776">        Order o = findOrder(orderId);</span>
+<span class="fc bfc" id="L1777" title="All 2 branches covered.">        if (o == null) throw new ApiException(404, &quot;Order not found&quot;);</span>
+<span class="fc" id="L1778">        reason = clean(reason, 300);</span>
+<span class="pc bpc" id="L1779" title="1 of 2 branches missed.">        if (reason.isEmpty()) throw new ApiException(400, &quot;A reason is required for a refund request&quot;);</span>
+<span class="pc bpc" id="L1780" title="3 of 4 branches missed.">        if (!o.paymentStatus.equals(&quot;PAID&quot;) &amp;&amp; !o.paymentStatus.equals(&quot;PARTIALLY_REFUNDED&quot;))</span>
+<span class="nc" id="L1781">            throw new ApiException(400, &quot;Only paid transactions can be refunded&quot;);</span>
+<span class="fc" id="L1782">        double reserved = 0;</span>
+<span class="fc bfc" id="L1783" title="All 2 branches covered.">        for (Map&lt;String, Object&gt; r : refunds)</span>
+<span class="pc bpc" id="L1784" title="1 of 2 branches missed.">            if (Json.n0(r.get(&quot;orderId&quot;)) == orderId</span>
+<span class="nc bnc" id="L1785" title="All 2 branches missed.">                    &amp;&amp; List.of(&quot;PENDING&quot;, &quot;REQUESTED&quot;, &quot;APPROVED&quot;, &quot;PROCESSING&quot;, &quot;FAILED&quot;).contains(Json.s(r.get(&quot;status&quot;))))</span>
+<span class="nc" id="L1786">                reserved += Json.n0(r.get(&quot;amount&quot;));</span>
+<span class="pc bpc" id="L1787" title="2 of 4 branches missed.">        if (!(amount &gt; 0 &amp;&amp; amount &lt;= o.total - o.refundedAmount - reserved + 0.0001))</span>
+<span class="nc" id="L1788">            throw new ApiException(400, &quot;Refund amount exceeds the remaining refundable amount&quot;);</span>
+<span class="fc" id="L1789">        Map&lt;String, Object&gt; r = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L1790">        r.put(&quot;id&quot;, &quot;RF-&quot; + orderId + &quot;-&quot; + (refunds.size() + 1));</span>
+<span class="fc" id="L1791">        r.put(&quot;orderId&quot;, orderId); r.put(&quot;amount&quot;, r2(amount)); r.put(&quot;reason&quot;, reason);</span>
+<span class="fc" id="L1792">        r.put(&quot;paymentMethod&quot;, o.paymentMethod);</span>
+<span class="fc" id="L1793">        r.put(&quot;customerId&quot;, o.customerId); r.put(&quot;customerName&quot;, o.customerName);</span>
+<span class="fc" id="L1794">        r.put(&quot;status&quot;, &quot;PENDING&quot;); r.put(&quot;createdAt&quot;, System.currentTimeMillis());</span>
+<span class="fc" id="L1795">        refunds.add(r);</span>
+<span class="fc" id="L1796">        audit(actor, &quot;REFUND_REQUESTED&quot;, &quot;ORDER-&quot; + orderId, Map.of(&quot;amount&quot;, amount));</span>
+<span class="fc" id="L1797">        save();</span>
+<span class="fc" id="L1798">        return r;</span>
+    }
+
+    public Map&lt;String, Object&gt; processRefund(String refundId, String action, String actor, String decisionReason) {
+<span class="fc" id="L1802">        action = action.toUpperCase(Locale.ROOT);</span>
+<span class="fc bfc" id="L1803" title="All 2 branches covered.">        if (action.equals(&quot;COMPLETE&quot;)) {</span>
+            boolean stripePayment;
+<span class="fc" id="L1805">            synchronized (this) {</span>
+<span class="fc" id="L1806">                Map&lt;String, Object&gt; refund = findRefund(refundId);</span>
+<span class="pc bpc" id="L1807" title="1 of 2 branches missed.">                if (refund == null) throw new ApiException(404, &quot;Refund not found&quot;);</span>
+<span class="pc bpc" id="L1808" title="1 of 2 branches missed.">                if (!&quot;APPROVED&quot;.equals(Json.s(refund.get(&quot;status&quot;))))</span>
+<span class="nc" id="L1809">                    throw new ApiException(400, &quot;Refund must be approved first&quot;);</span>
+<span class="fc" id="L1810">                Order order = findOrder((int) Json.n0(refund.get(&quot;orderId&quot;)));</span>
+<span class="pc bpc" id="L1811" title="1 of 2 branches missed.">                if (order == null) throw new ApiException(404, &quot;Order not found&quot;);</span>
+<span class="fc" id="L1812">                stripePayment = isStripePaymentMethod(order.paymentMethod);</span>
+<span class="fc" id="L1813">            }</span>
+<span class="pc bpc" id="L1814" title="1 of 2 branches missed.">            if (stripePayment) return completeStripeRefund(refundId, actor);</span>
+<span class="fc" id="L1815">            synchronized (this) {</span>
+<span class="fc" id="L1816">                Map&lt;String, Object&gt; refund = findRefund(refundId);</span>
+<span class="pc bpc" id="L1817" title="2 of 4 branches missed.">                if (refund == null || !&quot;APPROVED&quot;.equals(Json.s(refund.get(&quot;status&quot;))))</span>
+<span class="nc" id="L1818">                    throw new ApiException(409, &quot;Refund is not awaiting completion&quot;);</span>
+<span class="fc" id="L1819">                int orderId = (int) Json.n0(refund.get(&quot;orderId&quot;));</span>
+<span class="fc" id="L1820">                refundPayment(orderId, Json.n0(refund.get(&quot;amount&quot;)));</span>
+<span class="fc" id="L1821">                refund.put(&quot;status&quot;, &quot;REFUNDED&quot;);</span>
+<span class="fc" id="L1822">                refund.put(&quot;completedAt&quot;, System.currentTimeMillis());</span>
+<span class="fc" id="L1823">                refund.put(&quot;updatedAt&quot;, System.currentTimeMillis());</span>
+<span class="fc" id="L1824">                audit(actor, &quot;REFUND_COMPLETE&quot;, refundId, Map.of(&quot;status&quot;, refund.get(&quot;status&quot;)));</span>
+<span class="fc" id="L1825">                save();</span>
+<span class="fc" id="L1826">                return refund;</span>
+            }
+        }
+<span class="fc" id="L1829">        synchronized (this) {</span>
+<span class="fc" id="L1830">            Map&lt;String, Object&gt; refund = findRefund(refundId);</span>
+<span class="fc bfc" id="L1831" title="All 2 branches covered.">            if (refund == null) throw new ApiException(404, &quot;Refund not found&quot;);</span>
+<span class="fc" id="L1832">            String status = Json.s(refund.get(&quot;status&quot;));</span>
+<span class="fc" id="L1833">            String reason = clean(decisionReason, 300);</span>
+<span class="pc bpc" id="L1834" title="4 of 6 branches missed.">            if (!action.equals(&quot;COMPLETE&quot;) &amp;&amp; action.equals(&quot;REJECT&quot;) &amp;&amp; reason.isEmpty())</span>
+<span class="nc" id="L1835">                throw new ApiException(400, &quot;A reason is required to reject a refund&quot;);</span>
+<span class="pc bpc" id="L1836" title="1 of 2 branches missed.">            if (action.equals(&quot;APPROVE&quot;)) {</span>
+<span class="pc bpc" id="L1837" title="3 of 4 branches missed.">                if (!status.equals(&quot;PENDING&quot;) &amp;&amp; !status.equals(&quot;REQUESTED&quot;)) throw new ApiException(409, &quot;Refund is not awaiting approval&quot;);</span>
+<span class="fc" id="L1838">                refund.put(&quot;status&quot;, &quot;APPROVED&quot;);</span>
+<span class="nc bnc" id="L1839" title="All 2 branches missed.">            } else if (action.equals(&quot;REJECT&quot;)) {</span>
+<span class="nc bnc" id="L1840" title="All 4 branches missed.">                if (!status.equals(&quot;PENDING&quot;) &amp;&amp; !status.equals(&quot;REQUESTED&quot;)) throw new ApiException(409, &quot;Refund is not awaiting approval&quot;);</span>
+<span class="nc" id="L1841">                refund.put(&quot;status&quot;, &quot;REJECTED&quot;);</span>
+<span class="nc" id="L1842">            } else throw new ApiException(400, &quot;Action must be APPROVE, REJECT or COMPLETE&quot;);</span>
+<span class="fc" id="L1843">            long now = System.currentTimeMillis();</span>
+<span class="fc" id="L1844">            refund.put(&quot;decisionReason&quot;, reason); refund.put(&quot;admin&quot;, actor);</span>
+<span class="fc" id="L1845">            refund.put(&quot;decisionAt&quot;, now); refund.put(&quot;updatedAt&quot;, now);</span>
+<span class="fc" id="L1846">            audit(actor, &quot;REFUND_&quot; + action, refundId, Map.of(&quot;status&quot;, refund.get(&quot;status&quot;)));</span>
+<span class="fc" id="L1847">            save();</span>
+<span class="fc" id="L1848">            return refund;</span>
+        }
+    }
+
+    private Map&lt;String, Object&gt; completeStripeRefund(String refundId, String actor) {
+<span class="nc" id="L1853">        synchronized (externalPaymentLock(&quot;refund:&quot; + refundId)) {</span>
+            String secret, sessionId, currencyCode;
+            int orderId;
+            double amount;
+<span class="nc" id="L1857">            synchronized (this) {</span>
+<span class="nc" id="L1858">                Map&lt;String, Object&gt; refund = findRefund(refundId);</span>
+<span class="nc bnc" id="L1859" title="All 2 branches missed.">                if (refund == null) throw new ApiException(404, &quot;Refund not found&quot;);</span>
+<span class="nc bnc" id="L1860" title="All 2 branches missed.">                if (!&quot;APPROVED&quot;.equals(Json.s(refund.get(&quot;status&quot;))))</span>
+<span class="nc" id="L1861">                    throw new ApiException(409, &quot;Refund is not awaiting completion&quot;);</span>
+<span class="nc" id="L1862">                orderId = (int) Json.n0(refund.get(&quot;orderId&quot;));</span>
+<span class="nc" id="L1863">                amount = Json.n0(refund.get(&quot;amount&quot;));</span>
+<span class="nc" id="L1864">                Order order = findOrder(orderId);</span>
+<span class="nc bnc" id="L1865" title="All 2 branches missed.">                if (order == null) throw new ApiException(404, &quot;Order not found&quot;);</span>
+<span class="nc" id="L1866">                secret = clean(merchantValue(&quot;STRIPE_SECRET_KEY&quot;), 300);</span>
+<span class="nc" id="L1867">                sessionId = order.paymentReference;</span>
+<span class="nc" id="L1868">                currencyCode = clean(merchantValue(&quot;STRIPE_CURRENCY&quot;), 3).toLowerCase(Locale.ROOT);</span>
+<span class="nc" id="L1869">            }</span>
+<span class="nc bnc" id="L1870" title="All 2 branches missed.">            if (secret.isEmpty()) throw new ApiException(400, &quot;Stripe is not configured for refunds&quot;);</span>
+            String providerRefundId, providerStatus;
+            try {
+<span class="nc" id="L1873">                Map&lt;String, Object&gt; checkout = StripeGateway.getCheckout(secret, sessionId);</span>
+<span class="nc bnc" id="L1874" title="All 2 branches missed.">                String paymentIntent = checkout == null ? &quot;&quot; : Json.s(checkout.get(&quot;payment_intent&quot;));</span>
+<span class="nc bnc" id="L1875" title="All 2 branches missed.">                if (paymentIntent.isEmpty()) throw new ApiException(400, &quot;Stripe payment intent is unavailable for this order&quot;);</span>
+<span class="nc" id="L1876">                Map&lt;String, Object&gt; result = StripeGateway.createRefund(secret, paymentIntent,</span>
+<span class="nc" id="L1877">                    stripeMinorUnits(amount, currencyCode), String.valueOf(orderId), refundId);</span>
+<span class="nc" id="L1878">                providerRefundId = Json.s(result.get(&quot;id&quot;));</span>
+<span class="nc" id="L1879">                providerStatus = Json.s(result.get(&quot;status&quot;));</span>
+<span class="nc" id="L1880">            } catch (InterruptedException e) {</span>
+<span class="nc" id="L1881">                Thread.currentThread().interrupt();</span>
+<span class="nc" id="L1882">                throw new ApiException(502, &quot;Stripe refund was interrupted. Check Stripe before retrying.&quot;);</span>
+<span class="nc" id="L1883">            } catch (IOException e) {</span>
+<span class="nc" id="L1884">                throw new ApiException(502, &quot;Could not connect to Stripe. Check the refund status in Stripe before retrying.&quot;);</span>
+<span class="nc" id="L1885">            }</span>
+<span class="nc" id="L1886">            synchronized (this) {</span>
+<span class="nc" id="L1887">                Map&lt;String, Object&gt; refund = findRefund(refundId);</span>
+<span class="nc bnc" id="L1888" title="All 4 branches missed.">                if (refund == null || !&quot;APPROVED&quot;.equals(Json.s(refund.get(&quot;status&quot;))))</span>
+<span class="nc" id="L1889">                    throw new ApiException(409, &quot;Refund state changed while Stripe was processing&quot;);</span>
+<span class="nc" id="L1890">                refund.put(&quot;stripeRefundId&quot;, providerRefundId);</span>
+<span class="nc bnc" id="L1891" title="All 2 branches missed.">                if (providerStatus.equals(&quot;succeeded&quot;)) {</span>
+<span class="nc" id="L1892">                    refundPayment(orderId, amount);</span>
+<span class="nc" id="L1893">                    refund.put(&quot;status&quot;, &quot;REFUNDED&quot;);</span>
+<span class="nc" id="L1894">                    refund.put(&quot;completedAt&quot;, System.currentTimeMillis());</span>
+<span class="nc bnc" id="L1895" title="All 4 branches missed.">                } else if (providerStatus.equals(&quot;pending&quot;) || providerStatus.equals(&quot;requires_action&quot;)) {</span>
+<span class="nc" id="L1896">                    refund.put(&quot;status&quot;, &quot;PROCESSING&quot;);</span>
+                } else {
+<span class="nc" id="L1898">                    refund.put(&quot;status&quot;, &quot;FAILED&quot;);</span>
+                }
+<span class="nc" id="L1900">                refund.put(&quot;updatedAt&quot;, System.currentTimeMillis());</span>
+<span class="nc" id="L1901">                audit(actor, &quot;REFUND_COMPLETE&quot;, refundId, Map.of(&quot;status&quot;, refund.get(&quot;status&quot;)));</span>
+<span class="nc" id="L1902">                save();</span>
+<span class="nc" id="L1903">                return refund;</span>
+            }
+        }
+    }
+
+    private Map&lt;String, Object&gt; findRefund(String id) {
+<span class="fc bfc" id="L1909" title="All 2 branches covered.">        for (Map&lt;String, Object&gt; refund : refunds)</span>
+<span class="fc bfc" id="L1910" title="All 2 branches covered.">            if (id.equals(refund.get(&quot;id&quot;))) return refund;</span>
+<span class="fc" id="L1911">        return null;</span>
+    }
+
+    public synchronized List&lt;Object&gt; refundList() {
+<span class="fc" id="L1915">        List&lt;Object&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L1916" title="All 2 branches covered.">        for (Map&lt;String, Object&gt; refund : refunds) {</span>
+<span class="fc" id="L1917">            Map&lt;String, Object&gt; row = new LinkedHashMap&lt;&gt;(refund);</span>
+<span class="pc bpc" id="L1918" title="1 of 2 branches missed.">            if (&quot;REQUESTED&quot;.equals(row.get(&quot;status&quot;))) row.put(&quot;status&quot;, &quot;PENDING&quot;);</span>
+<span class="pc bpc" id="L1919" title="1 of 2 branches missed.">            if (&quot;COMPLETED&quot;.equals(row.get(&quot;status&quot;))) row.put(&quot;status&quot;, &quot;REFUNDED&quot;);</span>
+<span class="fc" id="L1920">            Order order = findOrder((int) Json.n0(row.get(&quot;orderId&quot;)));</span>
+<span class="pc bpc" id="L1921" title="1 of 2 branches missed.">            if (order != null) {</span>
+<span class="fc" id="L1922">                row.put(&quot;customerName&quot;, order.customerName);</span>
+<span class="fc" id="L1923">                row.put(&quot;customerPhone&quot;, order.phone);</span>
+            }
+<span class="fc" id="L1925">            result.add(row);</span>
+<span class="fc" id="L1926">        }</span>
+<span class="fc" id="L1927">        return result;</span>
+    }
+
+    private void audit(String actor, String action, String target, Map&lt;String, Object&gt; details) {
+<span class="fc" id="L1931">        Map&lt;String, Object&gt; row = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L1932">        row.put(&quot;id&quot;, &quot;AUD-&quot; + (auditLogs.size() + 1));</span>
+<span class="fc" id="L1933">        row.put(&quot;actor&quot;, actor); row.put(&quot;action&quot;, action); row.put(&quot;target&quot;, target);</span>
+<span class="fc" id="L1934">        row.put(&quot;details&quot;, details); row.put(&quot;createdAt&quot;, System.currentTimeMillis());</span>
+<span class="fc" id="L1935">        auditLogs.add(row);</span>
+<span class="pc bpc" id="L1936" title="1 of 2 branches missed.">        while (auditLogs.size() &gt; 5000) auditLogs.remove(0);</span>
+<span class="fc" id="L1937">    }</span>
+<span class="fc" id="L1938">    public synchronized List&lt;Object&gt; auditLogs() { return new ArrayList&lt;Object&gt;(auditLogs); }</span>
+
+    // ===================== helpers =====================
+<span class="fc" id="L1941">    private static double r2(double x) { return Math.round(x * 100.0) / 100.0; }</span>
+
+    private static long parseDate(String value, boolean endOfDay) {
+        try {
+<span class="fc" id="L1945">            java.time.LocalDate d = java.time.LocalDate.parse(value);</span>
+<span class="fc bfc" id="L1946" title="All 2 branches covered.">            java.time.Instant instant = endOfDay</span>
+<span class="fc" id="L1947">                ? d.plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().minusMillis(1)</span>
+<span class="fc" id="L1948">                : d.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant();</span>
+<span class="fc" id="L1949">            return instant.toEpochMilli();</span>
+<span class="nc bnc" id="L1950" title="All 2 branches missed.">        } catch (Exception e) { return endOfDay ? Long.MAX_VALUE : 0; }</span>
+    }
+
+    private static String clean(Object o, int max) {
+<span class="fc" id="L1954">        String s = Json.s(o).replaceAll(&quot;\\p{Cntrl}&quot;, &quot; &quot;).trim();</span>
+<span class="fc bfc" id="L1955" title="All 2 branches covered.">        return s.length() &gt; max ? s.substring(0, max) : s;</span>
+    }
+
+    // ===================== saving / loading =====================
+    private synchronized void save() {
+        try {
+<span class="fc" id="L1961">            Path parent = file.getParent();</span>
+<span class="pc bpc" id="L1962" title="1 of 2 branches missed.">            if (parent != null) Files.createDirectories(parent);</span>
+<span class="fc" id="L1963">            Map&lt;String, Object&gt; root = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L1964">            root.put(&quot;restaurantName&quot;, restaurantName);</span>
+<span class="fc" id="L1965">            root.put(&quot;tables&quot;, tables);</span>
+<span class="fc" id="L1966">            root.put(&quot;taxPercent&quot;, taxPercent);</span>
+<span class="fc" id="L1967">            root.put(&quot;tagline&quot;, tagline); root.put(&quot;phone&quot;, phone); root.put(&quot;address&quot;, address);</span>
+<span class="fc" id="L1968">            root.put(&quot;website&quot;, website); root.put(&quot;currency&quot;, currency); root.put(&quot;logo&quot;, logo);</span>
+<span class="fc" id="L1969">            root.put(&quot;pamphlet&quot;, pamphlet); root.put(&quot;prepMinutes&quot;, prepMinutes);</span>
+<span class="fc" id="L1970">            root.put(&quot;openingHours&quot;, openingHours); root.put(&quot;restaurantOpen&quot;, restaurantOpen);</span>
+<span class="fc" id="L1971">            root.put(&quot;paymentMethods&quot;, new LinkedHashMap&lt;Object, Object&gt;(paymentMethods));</span>
+<span class="fc" id="L1972">            root.put(&quot;merchantSettings&quot;, merchantSettings);</span>
+<span class="fc" id="L1973">            root.put(&quot;refunds&quot;, refunds);</span>
+<span class="fc" id="L1974">            root.put(&quot;feedback&quot;, feedback);</span>
+<span class="fc" id="L1975">            root.put(&quot;conversations&quot;, conversations);</span>
+<span class="fc" id="L1976">            root.put(&quot;ownerPhone&quot;, ownerPhone); root.put(&quot;supportPhone&quot;, supportPhone);</span>
+<span class="fc" id="L1977">            root.put(&quot;kitchenPhone&quot;, kitchenPhone); root.put(&quot;servicePhone&quot;, servicePhone);</span>
+<span class="fc" id="L1978">            root.put(&quot;auditLogs&quot;, auditLogs);</span>
+<span class="fc" id="L1979">            root.put(&quot;nextMenuId&quot;, nextMenuId);</span>
+<span class="fc" id="L1980">            root.put(&quot;nextOrderId&quot;, nextOrderId);</span>
+<span class="fc" id="L1981">            root.put(&quot;nextCustomerId&quot;, nextCustomerId);</span>
+<span class="fc" id="L1982">            root.put(&quot;tableSecret&quot;, tableSecret);</span>
+<span class="fc" id="L1983">            root.put(&quot;staff&quot;, new ArrayList&lt;Object&gt;(staffAcc));</span>
+<span class="fc" id="L1984">            List&lt;Object&gt; lc = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L1985" title="All 2 branches covered.">            for (Customer c : customers) lc.add(c.toStorage());</span>
+<span class="fc" id="L1986">            root.put(&quot;customers&quot;, lc);</span>
+<span class="fc" id="L1987">            root.put(&quot;menu&quot;, menuStorage());</span>
+<span class="fc" id="L1988">            List&lt;Object&gt; lo = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L1989" title="All 2 branches covered.">            for (Order o : orders) lo.add(o.toStorage());</span>
+<span class="fc" id="L1990">            root.put(&quot;orders&quot;, lo);</span>
+<span class="fc" id="L1991">            Path tmp = Paths.get(file + &quot;.tmp&quot;);</span>
+<span class="fc" id="L1992">            Files.writeString(tmp, Json.stringify(root), StandardCharsets.UTF_8);</span>
+<span class="fc" id="L1993">            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);</span>
+<span class="fc" id="L1994">            changeRevision++;</span>
+<span class="fc" id="L1995">            notifyAll();</span>
+<span class="fc" id="L1996">            notifyObservers();</span>
+<span class="nc" id="L1997">        } catch (IOException e) {</span>
+<span class="nc" id="L1998">            throw new PersistenceException(&quot;Could not save restaurant data to &quot; + file, e);</span>
+<span class="fc" id="L1999">        }</span>
+<span class="fc" id="L2000">    }</span>
+
+    @SuppressWarnings(&quot;unchecked&quot;)
+    public synchronized void load() {
+        try {
+<span class="fc bfc" id="L2005" title="All 2 branches covered.">            if (Files.exists(file)) {</span>
+<span class="fc" id="L2006">                Map&lt;String, Object&gt; root = (Map&lt;String, Object&gt;) Json.parse(Files.readString(file, StandardCharsets.UTF_8));</span>
+<span class="fc" id="L2007">                restaurantName = Json.s(root.getOrDefault(&quot;restaurantName&quot;, restaurantName));</span>
+<span class="fc" id="L2008">                tables = (int) Json.n0(root.getOrDefault(&quot;tables&quot;, tables));</span>
+<span class="fc" id="L2009">                taxPercent = Json.n0(root.getOrDefault(&quot;taxPercent&quot;, taxPercent));</span>
+<span class="fc" id="L2010">                tagline = Json.s(root.getOrDefault(&quot;tagline&quot;, &quot;&quot;)); phone = Json.s(root.getOrDefault(&quot;phone&quot;, &quot;&quot;));</span>
+<span class="fc" id="L2011">                address = Json.s(root.getOrDefault(&quot;address&quot;, &quot;&quot;)); website = Json.s(root.getOrDefault(&quot;website&quot;, &quot;&quot;));</span>
+<span class="pc bpc" id="L2012" title="1 of 2 branches missed.">                currency = Json.s(root.getOrDefault(&quot;currency&quot;, &quot;Rs&quot;)); if (currency.isEmpty()) currency = &quot;Rs&quot;;</span>
+<span class="fc" id="L2013">                logo = Json.s(root.getOrDefault(&quot;logo&quot;, &quot;&quot;));</span>
+<span class="fc" id="L2014">                pamphlet = Json.s(root.getOrDefault(&quot;pamphlet&quot;, &quot;&quot;));</span>
+<span class="pc bpc" id="L2015" title="1 of 2 branches missed.">                prepMinutes = (int) Json.n0(root.getOrDefault(&quot;prepMinutes&quot;, 15)); if (prepMinutes &lt; 1) prepMinutes = 15;</span>
+<span class="fc" id="L2016">                openingHours = Json.s(root.getOrDefault(&quot;openingHours&quot;, &quot;&quot;));</span>
+<span class="fc" id="L2017">                restaurantOpen = Json.b(root.getOrDefault(&quot;restaurantOpen&quot;, true));</span>
+<span class="fc" id="L2018">                ownerPhone = Json.s(root.getOrDefault(&quot;ownerPhone&quot;, &quot;&quot;));</span>
+<span class="fc" id="L2019">                supportPhone = Json.s(root.getOrDefault(&quot;supportPhone&quot;, &quot;&quot;));</span>
+<span class="fc" id="L2020">                kitchenPhone = Json.s(root.getOrDefault(&quot;kitchenPhone&quot;, &quot;&quot;));</span>
+<span class="fc" id="L2021">                servicePhone = Json.s(root.getOrDefault(&quot;servicePhone&quot;, &quot;&quot;));</span>
+<span class="fc" id="L2022">                Object pm = root.get(&quot;paymentMethods&quot;);</span>
+<span class="pc bpc" id="L2023" title="1 of 4 branches missed.">                if (pm instanceof Map) for (Object k : ((Map&lt;?, ?&gt;) pm).keySet())</span>
+<span class="fc" id="L2024">                    paymentMethods.put(String.valueOf(k), Json.b(((Map&lt;?, ?&gt;) pm).get(k)));</span>
+<span class="fc" id="L2025">                Object ms = root.get(&quot;merchantSettings&quot;);</span>
+<span class="pc bpc" id="L2026" title="1 of 4 branches missed.">                if (ms instanceof Map) for (Object k : ((Map&lt;?, ?&gt;) ms).keySet())</span>
+<span class="fc" id="L2027">                    merchantSettings.put(String.valueOf(k), Json.s(((Map&lt;?, ?&gt;) ms).get(k)));</span>
+<span class="fc" id="L2028">                Object rs = root.get(&quot;refunds&quot;);</span>
+<span class="pc bpc" id="L2029" title="1 of 4 branches missed.">                if (rs instanceof List) for (Object x : (List&lt;?&gt;) rs) refunds.add((Map&lt;String, Object&gt;) x);</span>
+<span class="fc" id="L2030">                Object fs = root.get(&quot;feedback&quot;);</span>
+<span class="pc bpc" id="L2031" title="1 of 4 branches missed.">                if (fs instanceof List) for (Object x : (List&lt;?&gt;) fs) feedback.add((Map&lt;String, Object&gt;) x);</span>
+<span class="fc" id="L2032">                Object cs = root.get(&quot;conversations&quot;);</span>
+<span class="pc bpc" id="L2033" title="1 of 4 branches missed.">                if (cs instanceof List) for (Object x : (List&lt;?&gt;) cs) conversations.add((Map&lt;String, Object&gt;) x);</span>
+<span class="fc" id="L2034">                Object al = root.get(&quot;auditLogs&quot;);</span>
+<span class="pc bpc" id="L2035" title="1 of 4 branches missed.">                if (al instanceof List) for (Object x : (List&lt;?&gt;) al) auditLogs.add((Map&lt;String, Object&gt;) x);</span>
+<span class="fc" id="L2036">                nextMenuId = (int) Json.n0(root.getOrDefault(&quot;nextMenuId&quot;, 1));</span>
+<span class="fc" id="L2037">                nextOrderId = (int) Json.n0(root.getOrDefault(&quot;nextOrderId&quot;, 1001));</span>
+<span class="fc" id="L2038">                nextCustomerId = (int) Json.n0(root.getOrDefault(&quot;nextCustomerId&quot;, 1));</span>
+<span class="fc" id="L2039">                tableSecret = Json.s(root.getOrDefault(&quot;tableSecret&quot;, &quot;&quot;));</span>
+<span class="pc bpc" id="L2040" title="1 of 2 branches missed.">                for (Object x : (List&lt;?&gt;) root.getOrDefault(&quot;staff&quot;, List.of())) staffAcc.add((Map&lt;String, Object&gt;) x);</span>
+<span class="fc bfc" id="L2041" title="All 2 branches covered.">                for (Object x : (List&lt;?&gt;) root.getOrDefault(&quot;customers&quot;, List.of())) customers.add(Customer.fromMap((Map&lt;String, Object&gt;) x));</span>
+<span class="fc bfc" id="L2042" title="All 2 branches covered.">                for (Object x : (List&lt;?&gt;) root.getOrDefault(&quot;menu&quot;, List.of())) menu.add(MenuItem.fromMap((Map&lt;String, Object&gt;) x));</span>
+<span class="fc bfc" id="L2043" title="All 2 branches covered.">                for (Object x : (List&lt;?&gt;) root.getOrDefault(&quot;orders&quot;, List.of())) orders.add(Order.fromMap((Map&lt;String, Object&gt;) x));</span>
+            }
+<span class="nc" id="L2045">        } catch (Exception e) {</span>
+<span class="nc" id="L2046">            throw new PersistenceException(&quot;Could not read restaurant data from &quot; + file</span>
+                    + &quot;; refusing to overwrite it&quot;, e);
+<span class="fc" id="L2048">        }</span>
+<span class="fc" id="L2049">        applyMerchantEnvironment();</span>
+<span class="fc" id="L2050">        boolean dirty = false;</span>
+<span class="fc bfc" id="L2051" title="All 2 branches covered.">        if (tableSecret.isEmpty()) { tableSecret = hex(randomBytes(24)); dirty = true; }</span>
+<span class="fc bfc" id="L2052" title="All 2 branches covered.">        for (Map.Entry&lt;String, Boolean&gt; method : paymentMethods.entrySet()) {</span>
+<span class="fc bfc" id="L2053" title="All 4 branches covered.">            if (method.getValue() &amp;&amp; !paymentMethodConfigured(method.getKey())) {</span>
+<span class="fc" id="L2054">                method.setValue(false);</span>
+<span class="fc" id="L2055">                dirty = true;</span>
+            }
+<span class="fc" id="L2057">        }</span>
+<span class="pc bpc" id="L2058" title="3 of 6 branches missed.">        if (menu.isEmpty() &amp;&amp; isDefault &amp;&amp; !Files.exists(file)) {</span>
+<span class="nc" id="L2059">            seedMenu();</span>
+<span class="nc" id="L2060">            pamphlet = loadDefaultPamphlet();</span>
+<span class="nc" id="L2061">            dirty = true;</span>
+        }
+<span class="fc bfc" id="L2063" title="All 2 branches covered.">        if (dirty) save();</span>
+<span class="fc" id="L2064">    }</span>
+
+    private void seed(String name, String cat, double price, String icon, String desc) {
+<span class="nc" id="L2067">        MenuItem m = new MenuItem();</span>
+<span class="nc" id="L2068">        m.id = nextMenuId++; m.name = name; m.category = cat; m.price = price; m.icon = icon; m.description = desc;</span>
+<span class="nc" id="L2069">        menu.add(m);</span>
+<span class="nc" id="L2070">    }</span>
+
+    private void seedMenu() {
+<span class="nc" id="L2073">        String[] pizzaSizes = {&quot;Small&quot;, &quot;Medium&quot;, &quot;Large&quot;, &quot;XL&quot;};</span>
+<span class="nc" id="L2074">        double[] specialPrices = {599, 1150, 1650, 2399};</span>
+<span class="nc bnc" id="L2075" title="All 2 branches missed.">        for (String name : new String[]{&quot;Chaudhary Special&quot;, &quot;Malai Boti&quot;, &quot;Delux Pizza&quot;, &quot;Steak Supreme&quot;, &quot;Chef's Special&quot;})</span>
+<span class="nc" id="L2076">            seedVariants(name, &quot;Special Pizza&quot;, pizzaSizes, specialPrices, &quot;🍕&quot;);</span>
+
+<span class="nc" id="L2078">        String[] squareSizes = {&quot;Small&quot;, &quot;Medium&quot;, &quot;Large&quot;};</span>
+<span class="nc" id="L2079">        double[] squarePrices = {659, 1460, 1999};</span>
+<span class="nc" id="L2080">        seedVariants(&quot;Chaudhary Special&quot;, &quot;Square Special&quot;, squareSizes, squarePrices, &quot;🍕&quot;);</span>
+<span class="nc" id="L2081">        seedVariants(&quot;Malai Boti&quot;, &quot;Square Special&quot;, squareSizes, squarePrices, &quot;🍕&quot;);</span>
+<span class="nc" id="L2082">        seedVariants(&quot;Bihari Kabab&quot;, &quot;Square Special&quot;, squareSizes,</span>
+            new double[]{759, 1610, 2249}, &quot;🍕&quot;, &quot;Stuffed kabab in edges square; includes size surcharge&quot;);
+
+<span class="nc" id="L2085">        double[] traditionalPrices = {556, 1399, 1489, 2299};</span>
+<span class="nc bnc" id="L2086" title="All 2 branches missed.">        for (String name : new String[]{&quot;Chicken Tikka&quot;, &quot;Chicken Fajita&quot;, &quot;Fajita Sicilion&quot;,</span>
+                &quot;Chicken Supreme&quot;, &quot;Euro&quot;, &quot;Cheese Lover&quot;, &quot;Veggie Lover&quot;})
+<span class="nc" id="L2088">            seedVariants(name, &quot;Traditional Pizza&quot;, pizzaSizes, traditionalPrices, &quot;🍕&quot;);</span>
+<span class="nc" id="L2089">    }</span>
+
+    private void seedVariants(String name, String category, String[] sizes, double[] prices, String icon) {
+<span class="nc" id="L2092">        seedVariants(name, category, sizes, prices, icon, &quot;&quot;);</span>
+<span class="nc" id="L2093">    }</span>
+
+    private void seedVariants(String name, String category, String[] sizes, double[] prices, String icon, String description) {
+<span class="nc bnc" id="L2096" title="All 2 branches missed.">        for (int i = 0; i &lt; sizes.length; i++)</span>
+<span class="nc" id="L2097">            seed(name + &quot; (&quot; + sizes[i] + &quot;)&quot;, category, prices[i], icon,</span>
+<span class="nc bnc" id="L2098" title="All 2 branches missed.">                description.isEmpty() ? &quot;Size: &quot; + sizes[i] : &quot;Size: &quot; + sizes[i] + &quot;. &quot; + description);</span>
+<span class="nc" id="L2099">    }</span>
+
+    private String loadDefaultPamphlet() {
+<span class="nc" id="L2102">        Path image = Paths.get(env(&quot;TT_WEB_DIR&quot;, &quot;web&quot;), &quot;chaudhary-pizza-menu.png&quot;);</span>
+        try {
+<span class="nc" id="L2104">            return &quot;data:image/png;base64,&quot; + Base64.getEncoder().encodeToString(Files.readAllBytes(image));</span>
+<span class="nc" id="L2105">        } catch (IOException e) {</span>
+<span class="nc" id="L2106">            LOGGER.log(Level.WARNING, &quot;Could not load default pizza menu pamphlet from &quot; + image, e);</span>
+<span class="nc" id="L2107">            return &quot;&quot;;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

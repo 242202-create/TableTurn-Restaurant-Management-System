@@ -1,0 +1,436 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Main.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">TableTurn</a> &gt; <a href="index.source.html" class="el_package">tableturn</a> &gt; <span class="el_source">Main.java</span></div><h1>Main.java</h1><pre class="source lang-java linenums">package tableturn;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.NetworkInterface;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.*;
+import java.util.concurrent.Executors;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+/** Web server + REST API. Port: command-line argument, else PORT environment variable (hosting), else 8080. */
+<span class="nc" id="L20">public class Main {</span>
+<span class="nc" id="L21">    private static final Logger LOGGER = Logger.getLogger(Main.class.getName());</span>
+<span class="nc bnc" id="L22" title="All 2 branches missed.">    static final Path WEB = Paths.get(System.getenv(&quot;TT_WEB_DIR&quot;) == null ? &quot;web&quot; : System.getenv(&quot;TT_WEB_DIR&quot;)).toAbsolutePath().normalize();</span>
+
+    public static void main(String[] args) throws Exception {
+<span class="nc" id="L25">        String envPort = System.getenv(&quot;PORT&quot;);</span>
+<span class="nc bnc" id="L26" title="All 6 branches missed.">        int port = args.length &gt; 0 ? Integer.parseInt(args[0]) : envPort != null &amp;&amp; !envPort.isBlank() ? Integer.parseInt(envPort.trim()) : 8080;</span>
+<span class="nc" id="L27">        Store.I.load();</span>
+<span class="nc" id="L28">        Store.loadAll();</span>
+<span class="nc" id="L29">        HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);</span>
+<span class="nc" id="L30">        server.createContext(&quot;/&quot;, Main::handle);</span>
+<span class="nc" id="L31">        server.setExecutor(Executors.newCachedThreadPool());</span>
+<span class="nc" id="L32">        server.start();</span>
+<span class="nc" id="L33">        LOGGER.log(Level.INFO, &quot;==========================================&quot;);</span>
+<span class="nc" id="L34">        LOGGER.log(Level.INFO, &quot;TableTurn is running on port {0}&quot;, port);</span>
+<span class="nc bnc" id="L35" title="All 2 branches missed.">        if (Store.HOSTED) {</span>
+<span class="nc" id="L36">            LOGGER.log(Level.INFO, &quot;Mode: HOSTED (public internet)&quot;);</span>
+        } else {
+<span class="nc" id="L38">            LOGGER.log(Level.INFO, &quot;Customer: http://localhost:{0}/&quot;, port);</span>
+<span class="nc" id="L39">            LOGGER.log(Level.INFO, &quot;Staff: http://localhost:{0}/staff.html&quot;, port);</span>
+<span class="nc" id="L40">            LOGGER.log(Level.INFO, &quot;Phone: http://{0}:{1}/ (same WiFi)&quot;, new Object[]{lanIp(), port});</span>
+        }
+<span class="nc" id="L42">        LOGGER.log(Level.INFO, &quot;Platform: {0}/platform.html&quot;,</span>
+<span class="nc bnc" id="L43" title="All 2 branches missed.">                (Store.HOSTED ? &quot;&quot; : &quot;http://localhost:&quot; + port));</span>
+<span class="nc bnc" id="L44" title="All 2 branches missed.">        for (String n : Store.I.startupNotes) LOGGER.log(Level.INFO, n);</span>
+<span class="nc" id="L45">        LOGGER.log(Level.INFO, &quot;==========================================&quot;);</span>
+<span class="nc" id="L46">    }</span>
+
+    static String lanIp() {
+        try {
+<span class="nc bnc" id="L50" title="All 2 branches missed.">            for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {</span>
+<span class="nc bnc" id="L51" title="All 4 branches missed.">                if (!ni.isUp() || ni.isLoopback()) continue;</span>
+<span class="nc bnc" id="L52" title="All 2 branches missed.">                for (InetAddress a : Collections.list(ni.getInetAddresses()))</span>
+<span class="nc bnc" id="L53" title="All 2 branches missed.">                    if (a instanceof java.net.Inet4Address) return a.getHostAddress();</span>
+<span class="nc" id="L54">            }</span>
+<span class="nc" id="L55">        } catch (Exception ignored) {}</span>
+<span class="nc" id="L56">        return &quot;localhost&quot;;</span>
+    }
+
+    // ------------------------------------------------------------------
+    static void handle(HttpExchange ex) throws IOException {
+        try {
+<span class="nc" id="L62">            String path = ex.getRequestURI().getPath();</span>
+<span class="nc bnc" id="L63" title="All 2 branches missed.">            if (path.startsWith(&quot;/api/img/&quot;)) {   // food photos and logo (cached by the browser)</span>
+<span class="nc" id="L64">                Store st = storeFor(ex);</span>
+<span class="nc" id="L65">                String[] q = path.substring(9).split(&quot;/&quot;);</span>
+<span class="nc bnc" id="L66" title="All 8 branches missed.">                Object[] img = q[0].equals(&quot;logo&quot;) ? st.logoImage() : q[0].equals(&quot;pamphlet&quot;) ? st.pamphletImage() : q[0].equals(&quot;menu&quot;) &amp;&amp; q.length == 2 ? st.menuImage(id(q[1])) : null;</span>
+<span class="nc bnc" id="L67" title="All 2 branches missed.">                if (img == null) throw new ApiException(404, &quot;Not found&quot;);</span>
+<span class="nc" id="L68">                ex.getResponseHeaders().set(&quot;Cache-Control&quot;, &quot;public, max-age=3600&quot;);</span>
+<span class="nc" id="L69">                ex.getResponseHeaders().set(&quot;Content-Type&quot;, (String) img[0]);</span>
+<span class="nc" id="L70">                ex.getResponseHeaders().set(&quot;X-Content-Type-Options&quot;, &quot;nosniff&quot;);</span>
+<span class="nc" id="L71">                byte[] data = (byte[]) img[1];</span>
+<span class="nc" id="L72">                ex.sendResponseHeaders(200, data.length);</span>
+<span class="nc" id="L73">                ex.getResponseBody().write(data);</span>
+<span class="nc bnc" id="L74" title="All 2 branches missed.">            } else if (path.startsWith(&quot;/api/&quot;)) {</span>
+<span class="nc" id="L75">                Object result = api(ex, ex.getRequestMethod(), path);</span>
+<span class="nc" id="L76">                send(ex, 200, &quot;application/json; charset=utf-8&quot;, Json.stringify(result).getBytes(StandardCharsets.UTF_8));</span>
+<span class="nc" id="L77">            } else {</span>
+<span class="nc" id="L78">                staticFile(ex, path);</span>
+            }
+<span class="nc" id="L80">        } catch (ApiException e) {</span>
+<span class="nc" id="L81">            send(ex, e.code, &quot;application/json; charset=utf-8&quot;, Json.stringify(Map.of(&quot;error&quot;, e.getMessage())).getBytes(StandardCharsets.UTF_8));</span>
+<span class="nc" id="L82">        } catch (Exception e) {</span>
+<span class="nc" id="L83">            LOGGER.log(Level.SEVERE, &quot;Unhandled HTTP server failure&quot;, e);</span>
+<span class="nc" id="L84">            send(ex, 500, &quot;application/json; charset=utf-8&quot;, &quot;{\&quot;error\&quot;:\&quot;Server error\&quot;}&quot;.getBytes(StandardCharsets.UTF_8));</span>
+        } finally {
+<span class="nc" id="L86">            ex.close();</span>
+        }
+<span class="nc" id="L88">    }</span>
+
+    // ------------------------------------------------------------------
+    static Object api(HttpExchange ex, String m, String path) throws IOException {
+<span class="nc" id="L92">        String[] p = path.substring(5).split(&quot;/&quot;);</span>
+<span class="nc" id="L93">        boolean get = m.equals(&quot;GET&quot;), post = m.equals(&quot;POST&quot;), put = m.equals(&quot;PUT&quot;), del = m.equals(&quot;DELETE&quot;);</span>
+<span class="nc" id="L94">        Store s = storeFor(ex);</span>
+
+<span class="nc bnc" id="L96" title="All 17 branches missed.">        switch (p[0]) {</span>
+            case &quot;platform&quot;: // owner of the whole system: create restaurants, each with its own menu / QR / staff
+<span class="nc bnc" id="L98" title="All 6 branches missed.">                if (post &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;login&quot;)) return Store.I.platformLogin(Json.s(body(ex).get(&quot;password&quot;)), ip(ex));</span>
+<span class="nc" id="L99">                platformAuth(ex);</span>
+<span class="nc bnc" id="L100" title="All 6 branches missed.">                if (get &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;restaurants&quot;)) return Store.listRestaurants();</span>
+<span class="nc bnc" id="L101" title="All 6 branches missed.">                if (post &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;restaurants&quot;)) {</span>
+<span class="nc" id="L102">                    Map&lt;String, Object&gt; b = body(ex);</span>
+<span class="nc" id="L103">                    return Store.createRestaurant(Json.s(b.get(&quot;name&quot;)), Json.s(b.get(&quot;slug&quot;)), Json.s(b.get(&quot;adminUser&quot;)), Json.s(b.get(&quot;adminPass&quot;)));</span>
+                }
+<span class="nc bnc" id="L105" title="All 6 branches missed.">                if (post &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;reset&quot;)) {</span>
+<span class="nc" id="L106">                    Map&lt;String, Object&gt; b = body(ex);</span>
+<span class="nc" id="L107">                    return Store.resetRestaurantAdmin(Json.s(b.get(&quot;slug&quot;)), Json.s(b.get(&quot;adminUser&quot;)), Json.s(b.get(&quot;adminPass&quot;)));</span>
+                }
+                break;
+
+            case &quot;health&quot;: // for hosting health checks
+<span class="nc bnc" id="L112" title="All 2 branches missed.">                if (get) return Map.of(&quot;ok&quot;, true);</span>
+                break;
+
+            case &quot;events&quot;:
+<span class="nc bnc" id="L116" title="All 4 branches missed.">                if (get &amp;&amp; p.length == 1) {</span>
+<span class="nc" id="L117">                    auth(ex, &quot;CUSTOMER&quot;, &quot;OWNER&quot;, &quot;ADMIN&quot;, &quot;KITCHEN&quot;, &quot;MANAGER&quot;, &quot;CASHIER&quot;, &quot;SUPPORT&quot;, &quot;STAFF&quot;, &quot;WAITER&quot;, &quot;DELIVERY&quot;);</span>
+<span class="nc" id="L118">                    Map&lt;String, String&gt; q = query(ex);</span>
+<span class="nc" id="L119">                    long since = parseLong(q.get(&quot;since&quot;), -1);</span>
+<span class="nc" id="L120">                    long waitMs = Math.max(0, Math.min(20_000, parseLong(q.get(&quot;wait&quot;), 20_000)));</span>
+                    try {
+<span class="nc" id="L122">                        long revision = s.awaitChange(since, waitMs);</span>
+<span class="nc bnc" id="L123" title="All 2 branches missed.">                        return Map.of(&quot;revision&quot;, revision, &quot;changed&quot;, revision &gt; since);</span>
+<span class="nc" id="L124">                    } catch (InterruptedException interrupted) {</span>
+<span class="nc" id="L125">                        Thread.currentThread().interrupt();</span>
+<span class="nc" id="L126">                        throw new ApiException(503, &quot;Live update wait was interrupted&quot;);</span>
+                    }
+                }
+                break;
+
+            case &quot;qr-base&quot;:
+<span class="nc bnc" id="L132" title="All 2 branches missed.">                if (get) {</span>
+<span class="nc bnc" id="L133" title="All 2 branches missed.">                    boolean behindProxy = Store.HOSTED</span>
+<span class="nc bnc" id="L134" title="All 2 branches missed.">                            || ex.getRequestHeaders().getFirst(&quot;X-Forwarded-Host&quot;) != null</span>
+<span class="nc bnc" id="L135" title="All 2 branches missed.">                            || ex.getRequestHeaders().getFirst(&quot;X-Forwarded-Proto&quot;) != null</span>
+<span class="nc bnc" id="L136" title="All 2 branches missed.">                            || ex.getRequestHeaders().getFirst(&quot;CF-Connecting-IP&quot;) != null;</span>
+<span class="nc bnc" id="L137" title="All 2 branches missed.">                    if (behindProxy) {</span>
+<span class="nc" id="L138">                        String host = ex.getRequestHeaders().getFirst(&quot;X-Forwarded-Host&quot;);</span>
+<span class="nc bnc" id="L139" title="All 4 branches missed.">                        if (host == null || host.isBlank()) host = ex.getRequestHeaders().getFirst(&quot;Host&quot;);</span>
+<span class="nc" id="L140">                        String proto = ex.getRequestHeaders().getFirst(&quot;X-Forwarded-Proto&quot;);</span>
+<span class="nc bnc" id="L141" title="All 4 branches missed.">                        if (proto == null || proto.isBlank()) proto = &quot;https&quot;;</span>
+<span class="nc bnc" id="L142" title="All 4 branches missed.">                        if (host == null || host.isBlank()) throw new ApiException(400, &quot;Public host is unavailable&quot;);</span>
+<span class="nc" id="L143">                        return Map.of(&quot;baseUrl&quot;, proto + &quot;://&quot; + host);</span>
+                    }
+<span class="nc" id="L145">                    return Map.of(&quot;baseUrl&quot;, &quot;http://&quot; + lanIp() + &quot;:&quot; + ex.getLocalAddress().getPort());</span>
+                }
+                break;
+
+            case &quot;table&quot;: // customer page checks that a table QR is genuine
+<span class="nc bnc" id="L150" title="All 2 branches missed.">                if (get) {</span>
+<span class="nc" id="L151">                    Map&lt;String, String&gt; q = query(ex);</span>
+<span class="nc" id="L152">                    return s.checkTable(q.getOrDefault(&quot;no&quot;, &quot;&quot;), q.getOrDefault(&quot;k&quot;, &quot;&quot;));</span>
+                }
+                break;
+
+            case &quot;config&quot;:
+<span class="nc bnc" id="L157" title="All 2 branches missed.">                if (get) return s.config();</span>
+                break;
+
+            case &quot;eta&quot;: // estimated waiting time for a new order
+<span class="nc bnc" id="L161" title="All 2 branches missed.">                if (get) return s.eta();</span>
+                break;
+
+            case &quot;menu&quot;: // public menu for customers (QR menu)
+<span class="nc bnc" id="L165" title="All 4 branches missed.">                if (get &amp;&amp; p.length == 1) return s.menuList();</span>
+                break;
+
+            case &quot;login&quot;:
+<span class="nc bnc" id="L169" title="All 2 branches missed.">                if (post) {</span>
+<span class="nc" id="L170">                    Map&lt;String, Object&gt; b = body(ex);</span>
+<span class="nc" id="L171">                    return s.login(Json.s(b.get(&quot;username&quot;)).trim(), Json.s(b.get(&quot;password&quot;)), ip(ex));</span>
+                }
+                break;
+
+            case &quot;logout&quot;:
+<span class="nc bnc" id="L176" title="All 4 branches missed.">                if (post) { String t = token(ex); if (t != null) s.logout(t); return Map.of(&quot;ok&quot;, true); }</span>
+                break;
+
+            case &quot;customer&quot;: // customer accounts
+<span class="nc bnc" id="L180" title="All 6 branches missed.">                if (post &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;signup&quot;)) return s.signup(body(ex), ip(ex));</span>
+<span class="nc bnc" id="L181" title="All 6 branches missed.">                if (post &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;login&quot;)) {</span>
+<span class="nc" id="L182">                    Map&lt;String, Object&gt; b = body(ex);</span>
+<span class="nc" id="L183">                    return s.customerLogin(Json.s(b.get(&quot;phone&quot;)), Json.s(b.get(&quot;password&quot;)), ip(ex));</span>
+                }
+<span class="nc bnc" id="L185" title="All 6 branches missed.">                if (get &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;me&quot;)) return s.customerMe(auth(ex, &quot;CUSTOMER&quot;));</span>
+<span class="nc bnc" id="L186" title="All 6 branches missed.">                if (get &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;orders&quot;)) return s.customerOrders(auth(ex, &quot;CUSTOMER&quot;));</span>
+<span class="nc bnc" id="L187" title="All 6 branches missed.">                if (get &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;refunds&quot;)) return s.customerRefunds(auth(ex, &quot;CUSTOMER&quot;));</span>
+<span class="nc bnc" id="L188" title="All 6 branches missed.">                if (post &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;refunds&quot;)) return s.customerRefundRequest(body(ex), auth(ex, &quot;CUSTOMER&quot;));</span>
+<span class="nc bnc" id="L189" title="All 6 branches missed.">                if (get &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;notifications&quot;)) return s.customerNotifications(auth(ex, &quot;CUSTOMER&quot;));</span>
+<span class="nc bnc" id="L190" title="All 6 branches missed.">                if (get &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;feedback&quot;)) return s.customerFeedback(auth(ex, &quot;CUSTOMER&quot;));</span>
+<span class="nc bnc" id="L191" title="All 6 branches missed.">                if (post &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;feedback&quot;)) return s.submitFeedback(body(ex), auth(ex, &quot;CUSTOMER&quot;));</span>
+<span class="nc bnc" id="L192" title="All 6 branches missed.">                if (post &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;password&quot;)) {</span>
+<span class="nc" id="L193">                    Store.Session se = auth(ex, &quot;CUSTOMER&quot;);</span>
+<span class="nc" id="L194">                    Map&lt;String, Object&gt; b = body(ex);</span>
+<span class="nc" id="L195">                    return s.changePassword(se, Json.s(b.get(&quot;oldPassword&quot;)), Json.s(b.get(&quot;newPassword&quot;)));</span>
+                }
+                break;
+
+            case &quot;chat&quot;:
+<span class="nc bnc" id="L200" title="All 4 branches missed.">                if (get &amp;&amp; p.length == 1) return s.listChats(auth(ex, &quot;CUSTOMER&quot;));</span>
+<span class="nc bnc" id="L201" title="All 4 branches missed.">                if (post &amp;&amp; p.length == 1) {</span>
+<span class="nc" id="L202">                    Map&lt;String, Object&gt; b = body(ex);</span>
+<span class="nc" id="L203">                    return s.postChatMessage(&quot;&quot;, Json.s(b.get(&quot;message&quot;)), Json.s(b.get(&quot;department&quot;)),</span>
+<span class="nc" id="L204">                        (int) Json.n0(b.get(&quot;orderId&quot;)), auth(ex, &quot;CUSTOMER&quot;));</span>
+                }
+<span class="nc bnc" id="L206" title="All 6 branches missed.">                if (post &amp;&amp; p.length == 3 &amp;&amp; p[2].equals(&quot;messages&quot;)) {</span>
+<span class="nc" id="L207">                    Map&lt;String, Object&gt; b = body(ex);</span>
+<span class="nc" id="L208">                    Store.Session se = auth(ex, &quot;CUSTOMER&quot;, &quot;OWNER&quot;, &quot;ADMIN&quot;, &quot;MANAGER&quot;, &quot;KITCHEN&quot;, &quot;SUPPORT&quot;, &quot;STAFF&quot;, &quot;WAITER&quot;, &quot;DELIVERY&quot;, &quot;CASHIER&quot;);</span>
+<span class="nc" id="L209">                    return s.postChatMessage(p[1], Json.s(b.get(&quot;message&quot;)), &quot;&quot;, 0, se);</span>
+                }
+                break;
+
+            case &quot;payment&quot;:
+<span class="nc bnc" id="L214" title="All 6 branches missed.">                if (post &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;webhook&quot;)) {</span>
+<span class="nc" id="L215">                    byte[] raw = ex.getRequestBody().readNBytes((1 &lt;&lt; 20) + 1);</span>
+<span class="nc bnc" id="L216" title="All 2 branches missed.">                    if (raw.length &gt; (1 &lt;&lt; 20)) throw new ApiException(413, &quot;Webhook payload is too large&quot;);</span>
+<span class="nc" id="L217">                    return s.processStripeWebhook(new String(raw, StandardCharsets.UTF_8),</span>
+<span class="nc" id="L218">                        ex.getRequestHeaders().getFirst(&quot;Stripe-Signature&quot;));</span>
+                }
+                break;
+
+            case &quot;orders&quot;: // customer side
+<span class="nc bnc" id="L223" title="All 4 branches missed.">                if (post &amp;&amp; p.length == 1) return s.createOrder(body(ex), auth(ex, &quot;CUSTOMER&quot;));</span>
+<span class="nc bnc" id="L224" title="All 6 branches missed.">                if (post &amp;&amp; p.length == 3 &amp;&amp; p[2].equals(&quot;checkout&quot;))</span>
+<span class="nc" id="L225">                    return s.createStripeCheckout(id(p[1]), auth(ex, &quot;CUSTOMER&quot;));</span>
+<span class="nc bnc" id="L226" title="All 6 branches missed.">                if (post &amp;&amp; p.length == 3 &amp;&amp; p[2].equals(&quot;payment-reference&quot;))</span>
+<span class="nc" id="L227">                    return s.submitWalletReference(id(p[1]), auth(ex, &quot;CUSTOMER&quot;), Json.s(body(ex).get(&quot;reference&quot;)));</span>
+<span class="nc bnc" id="L228" title="All 4 branches missed.">                if (get &amp;&amp; p.length == 2) return s.getOrder(id(p[1]), auth(ex, &quot;CUSTOMER&quot;, &quot;ADMIN&quot;, &quot;KITCHEN&quot;, &quot;MANAGER&quot;, &quot;CASHIER&quot;));</span>
+                break;
+
+            case &quot;staff&quot;: // kitchen + admin
+<span class="nc bnc" id="L232" title="All 6 branches missed.">                if (get &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;orders&quot;)) {</span>
+<span class="nc" id="L233">                    auth(ex, &quot;ADMIN&quot;, &quot;KITCHEN&quot;, &quot;MANAGER&quot;, &quot;CASHIER&quot;);</span>
+<span class="nc" id="L234">                    return s.staffOrders();</span>
+                }
+<span class="nc bnc" id="L236" title="All 6 branches missed.">                if (get &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;feedback&quot;)) {</span>
+<span class="nc" id="L237">                    return s.feedbackList(auth(ex, &quot;OWNER&quot;, &quot;ADMIN&quot;, &quot;MANAGER&quot;, &quot;KITCHEN&quot;, &quot;SUPPORT&quot;, &quot;STAFF&quot;, &quot;WAITER&quot;, &quot;DELIVERY&quot;, &quot;CASHIER&quot;));</span>
+                }
+<span class="nc bnc" id="L239" title="All 8 branches missed.">                if (post &amp;&amp; p.length == 4 &amp;&amp; p[1].equals(&quot;feedback&quot;) &amp;&amp; p[3].equals(&quot;reply&quot;)) {</span>
+<span class="nc" id="L240">                    Store.Session se = auth(ex, &quot;OWNER&quot;, &quot;ADMIN&quot;, &quot;MANAGER&quot;, &quot;KITCHEN&quot;, &quot;SUPPORT&quot;, &quot;STAFF&quot;, &quot;WAITER&quot;, &quot;DELIVERY&quot;, &quot;CASHIER&quot;);</span>
+<span class="nc" id="L241">                    return s.replyFeedback(p[2], Json.s(body(ex).get(&quot;reply&quot;)), se);</span>
+                }
+<span class="nc bnc" id="L243" title="All 8 branches missed.">                if (post &amp;&amp; p.length == 4 &amp;&amp; p[1].equals(&quot;feedback&quot;) &amp;&amp; p[3].equals(&quot;status&quot;)) {</span>
+<span class="nc" id="L244">                    Store.Session se = auth(ex, &quot;OWNER&quot;, &quot;ADMIN&quot;, &quot;MANAGER&quot;, &quot;KITCHEN&quot;, &quot;SUPPORT&quot;, &quot;STAFF&quot;, &quot;WAITER&quot;, &quot;DELIVERY&quot;, &quot;CASHIER&quot;);</span>
+<span class="nc" id="L245">                    return s.updateFeedbackStatus(p[2], Json.s(body(ex).get(&quot;status&quot;)), se);</span>
+                }
+<span class="nc bnc" id="L247" title="All 6 branches missed.">                if (get &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;chats&quot;))</span>
+<span class="nc" id="L248">                    return s.listChats(auth(ex, &quot;OWNER&quot;, &quot;ADMIN&quot;, &quot;MANAGER&quot;, &quot;KITCHEN&quot;, &quot;SUPPORT&quot;, &quot;STAFF&quot;, &quot;WAITER&quot;, &quot;DELIVERY&quot;, &quot;CASHIER&quot;));</span>
+<span class="nc bnc" id="L249" title="All 8 branches missed.">                if (post &amp;&amp; p.length == 4 &amp;&amp; p[1].equals(&quot;orders&quot;) &amp;&amp; p[3].equals(&quot;status&quot;)) {</span>
+<span class="nc" id="L250">                    Store.Session se = auth(ex, &quot;ADMIN&quot;, &quot;KITCHEN&quot;, &quot;MANAGER&quot;);</span>
+<span class="nc" id="L251">                    return s.setStatus(id(p[2]), Json.s(body(ex).get(&quot;status&quot;)), se.role());</span>
+                }
+<span class="nc bnc" id="L253" title="All 6 branches missed.">                if (post &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;orders&quot;)) // walk-in order placed by staff</span>
+<span class="nc" id="L254">                    return s.createOrder(body(ex), auth(ex, &quot;ADMIN&quot;, &quot;KITCHEN&quot;, &quot;MANAGER&quot;, &quot;CASHIER&quot;));</span>
+<span class="nc bnc" id="L255" title="All 8 branches missed.">                if (post &amp;&amp; p.length == 4 &amp;&amp; p[1].equals(&quot;menu&quot;) &amp;&amp; p[3].equals(&quot;availability&quot;)) {</span>
+<span class="nc" id="L256">                    auth(ex, &quot;ADMIN&quot;, &quot;KITCHEN&quot;, &quot;MANAGER&quot;);</span>
+<span class="nc" id="L257">                    return s.setAvailability(id(p[2]), Json.b(body(ex).get(&quot;available&quot;)));</span>
+                }
+<span class="nc bnc" id="L259" title="All 8 branches missed.">                if (post &amp;&amp; p.length == 4 &amp;&amp; p[1].equals(&quot;orders&quot;) &amp;&amp; p[3].equals(&quot;eta&quot;)) {</span>
+<span class="nc" id="L260">                    auth(ex, &quot;ADMIN&quot;, &quot;KITCHEN&quot;, &quot;MANAGER&quot;);</span>
+<span class="nc" id="L261">                    return s.setEta(id(p[2]), Json.n(body(ex).get(&quot;minutes&quot;)));</span>
+                }
+<span class="nc bnc" id="L263" title="All 8 branches missed.">                if (post &amp;&amp; p.length == 4 &amp;&amp; p[1].equals(&quot;orders&quot;) &amp;&amp; p[3].equals(&quot;pay&quot;)) {</span>
+<span class="nc" id="L264">                    auth(ex, &quot;ADMIN&quot;, &quot;KITCHEN&quot;, &quot;MANAGER&quot;, &quot;CASHIER&quot;);</span>
+<span class="nc" id="L265">                    return s.pay(id(p[2]), Json.n(body(ex).get(&quot;received&quot;)));</span>
+                }
+<span class="nc bnc" id="L267" title="All 8 branches missed.">                if (post &amp;&amp; p.length == 4 &amp;&amp; p[1].equals(&quot;orders&quot;) &amp;&amp; p[3].equals(&quot;payment&quot;)) {</span>
+<span class="nc" id="L268">                    auth(ex, &quot;ADMIN&quot;, &quot;CASHIER&quot;);</span>
+<span class="nc" id="L269">                    Map&lt;String, Object&gt; b = body(ex);</span>
+<span class="nc" id="L270">                    return s.confirmPayment(id(p[2]), Json.s(b.get(&quot;status&quot;)), Json.s(b.get(&quot;reference&quot;)));</span>
+                }
+<span class="nc bnc" id="L272" title="All 8 branches missed.">                if (post &amp;&amp; p.length == 4 &amp;&amp; p[1].equals(&quot;orders&quot;) &amp;&amp; p[3].equals(&quot;refund&quot;)) {</span>
+<span class="nc" id="L273">                    auth(ex, &quot;ADMIN&quot;);</span>
+<span class="nc" id="L274">                    return s.refundPayment(id(p[2]), Json.n(body(ex).get(&quot;amount&quot;)));</span>
+                }
+                break;
+
+            case &quot;admin&quot;: // admin-only management, with explicit role-specific operational endpoints
+<span class="nc bnc" id="L279" title="All 6 branches missed.">                if (get &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;qr&quot;)) {</span>
+<span class="nc" id="L280">                    auth(ex, &quot;ADMIN&quot;, &quot;KITCHEN&quot;, &quot;MANAGER&quot;);</span>
+<span class="nc" id="L281">                    return s.qrTokens();</span>
+                }
+<span class="nc bnc" id="L283" title="All 6 branches missed.">                if (get &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;reports&quot;)) {</span>
+<span class="nc" id="L284">                    auth(ex, &quot;ADMIN&quot;, &quot;MANAGER&quot;);</span>
+<span class="nc" id="L285">                    return s.reports(query(ex));</span>
+                }
+<span class="nc bnc" id="L287" title="All 6 branches missed.">                if (post &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;refunds&quot;)) {</span>
+<span class="nc" id="L288">                    Store.Session se = auth(ex, &quot;ADMIN&quot;, &quot;MANAGER&quot;);</span>
+<span class="nc" id="L289">                    Map&lt;String, Object&gt; b = body(ex);</span>
+<span class="nc" id="L290">                    return s.requestRefund((int) Json.n0(b.get(&quot;orderId&quot;)), Json.n0(b.get(&quot;amount&quot;)), Json.s(b.get(&quot;reason&quot;)), se.user());</span>
+                }
+<span class="nc" id="L292">                auth(ex, &quot;ADMIN&quot;);</span>
+<span class="nc bnc" id="L293" title="All 4 branches missed.">                if (p.length &gt;= 2 &amp;&amp; p[1].equals(&quot;menu&quot;)) {</span>
+<span class="nc bnc" id="L294" title="All 4 branches missed.">                    if (post &amp;&amp; p.length == 2) return s.addMenu(body(ex));</span>
+<span class="nc bnc" id="L295" title="All 4 branches missed.">                    if (put &amp;&amp; p.length == 3) return s.updateMenu(id(p[2]), body(ex));</span>
+<span class="nc bnc" id="L296" title="All 4 branches missed.">                    if (del &amp;&amp; p.length == 3) { s.deleteMenu(id(p[2])); return Map.of(&quot;ok&quot;, true); }</span>
+                }
+<span class="nc bnc" id="L298" title="All 6 branches missed.">                if (post &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;settings&quot;)) return s.updateSettings(body(ex));</span>
+<span class="nc bnc" id="L299" title="All 6 branches missed.">                if (get &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;payments&quot;)) return s.paymentOverview();</span>
+<span class="nc bnc" id="L300" title="All 6 branches missed.">                if (get &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;payment-methods&quot;)) return s.paymentMethods();</span>
+<span class="nc bnc" id="L301" title="All 6 branches missed.">                if (post &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;payment-methods&quot;)) {</span>
+<span class="nc" id="L302">                    Map&lt;String, Object&gt; b = body(ex);</span>
+<span class="nc" id="L303">                    Store.Session se = auth(ex, &quot;ADMIN&quot;);</span>
+<span class="nc" id="L304">                    return s.setPaymentMethod(Json.s(b.get(&quot;method&quot;)), Json.b(b.get(&quot;enabled&quot;)), se.user());</span>
+                }
+<span class="nc bnc" id="L306" title="All 6 branches missed.">                if (get &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;transactions&quot;)) return s.transactions(query(ex));</span>
+<span class="nc bnc" id="L307" title="All 6 branches missed.">                if (get &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;merchant&quot;)) return s.merchantSettingsView();</span>
+<span class="nc bnc" id="L308" title="All 6 branches missed.">                if (post &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;merchant&quot;)) {</span>
+<span class="nc" id="L309">                    Store.Session se = auth(ex, &quot;ADMIN&quot;);</span>
+<span class="nc" id="L310">                    return s.updateMerchantSettings(body(ex), se.user());</span>
+                }
+<span class="nc bnc" id="L312" title="All 6 branches missed.">                if (get &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;refunds&quot;)) return s.refundList();</span>
+<span class="nc bnc" id="L313" title="All 8 branches missed.">                if (post &amp;&amp; p.length == 4 &amp;&amp; p[1].equals(&quot;refunds&quot;) &amp;&amp; p[3].equals(&quot;process&quot;)) {</span>
+<span class="nc" id="L314">                    Store.Session se = auth(ex, &quot;ADMIN&quot;);</span>
+<span class="nc" id="L315">                    Map&lt;String, Object&gt; b = body(ex);</span>
+<span class="nc" id="L316">                    return s.processRefund(p[2], Json.s(b.get(&quot;action&quot;)), se.user(), Json.s(b.get(&quot;reason&quot;)));</span>
+                }
+<span class="nc bnc" id="L318" title="All 6 branches missed.">                if (get &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;audit&quot;)) return s.auditLogs();</span>
+<span class="nc bnc" id="L319" title="All 6 branches missed.">                if (get &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;customers&quot;)) return s.adminCustomers();</span>
+<span class="nc bnc" id="L320" title="All 6 branches missed.">                if (get &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;staff&quot;)) return s.adminStaff();</span>
+<span class="nc bnc" id="L321" title="All 6 branches missed.">                if (post &amp;&amp; p.length == 2 &amp;&amp; p[1].equals(&quot;staff&quot;)) return s.addStaff(body(ex));</span>
+<span class="nc bnc" id="L322" title="All 8 branches missed.">                if (post &amp;&amp; p.length == 4 &amp;&amp; p[1].equals(&quot;staff&quot;) &amp;&amp; p[3].equals(&quot;password&quot;)) return s.setStaffPassword(p[2], Json.s(body(ex).get(&quot;password&quot;)));</span>
+<span class="nc bnc" id="L323" title="All 6 branches missed.">                if (del &amp;&amp; p.length == 3 &amp;&amp; p[1].equals(&quot;staff&quot;)) return s.deleteStaff(p[2]);</span>
+<span class="nc bnc" id="L324" title="All 8 branches missed.">                if (post &amp;&amp; p.length == 3 &amp;&amp; p[1].equals(&quot;qr&quot;) &amp;&amp; p[2].equals(&quot;rotate&quot;)) return s.rotateQrKeys();</span>
+<span class="nc bnc" id="L325" title="All 8 branches missed.">                if (post &amp;&amp; p.length == 4 &amp;&amp; p[1].equals(&quot;customers&quot;) &amp;&amp; p[3].equals(&quot;reset&quot;)) return s.resetCustomerPassword(id(p[2]));</span>
+                break;
+
+            default:
+        }
+<span class="nc" id="L330">        throw new ApiException(404, &quot;Not found&quot;);</span>
+    }
+
+    /** Client IP. Behind a hosting proxy the last X-Forwarded-For entry is the one the proxy added. */
+    static String ip(HttpExchange ex) {
+<span class="nc" id="L335">        String x = ex.getRequestHeaders().getFirst(&quot;X-Forwarded-For&quot;);</span>
+<span class="nc bnc" id="L336" title="All 4 branches missed.">        if (x != null &amp;&amp; !x.isBlank()) {</span>
+<span class="nc" id="L337">            String[] parts = x.split(&quot;,&quot;);</span>
+<span class="nc" id="L338">            return parts[parts.length - 1].trim();</span>
+        }
+<span class="nc" id="L340">        return ex.getRemoteAddress().getAddress().getHostAddress();</span>
+    }
+
+    static Map&lt;String, String&gt; query(HttpExchange ex) {
+<span class="nc" id="L344">        Map&lt;String, String&gt; m = new HashMap&lt;&gt;();</span>
+<span class="nc" id="L345">        String q = ex.getRequestURI().getRawQuery();</span>
+<span class="nc bnc" id="L346" title="All 2 branches missed.">        if (q == null) return m;</span>
+<span class="nc bnc" id="L347" title="All 2 branches missed.">        for (String kv : q.split(&quot;&amp;&quot;)) {</span>
+<span class="nc" id="L348">            int i = kv.indexOf('=');</span>
+<span class="nc bnc" id="L349" title="All 2 branches missed.">            if (i &lt; 0) continue;</span>
+            try {
+<span class="nc" id="L351">                m.put(java.net.URLDecoder.decode(kv.substring(0, i), StandardCharsets.UTF_8),</span>
+<span class="nc" id="L352">                      java.net.URLDecoder.decode(kv.substring(i + 1), StandardCharsets.UTF_8));</span>
+<span class="nc" id="L353">            } catch (IllegalArgumentException ignored) {}</span>
+        }
+<span class="nc" id="L355">        return m;</span>
+    }
+
+    /** Which restaurant this request is for: header X-Restaurant, or ?r=name in the address (default = main restaurant). */
+    static Store storeFor(HttpExchange ex) {
+<span class="nc" id="L360">        String r = ex.getRequestHeaders().getFirst(&quot;X-Restaurant&quot;);</span>
+<span class="nc bnc" id="L361" title="All 4 branches missed.">        if (r == null || r.isBlank()) r = query(ex).get(&quot;r&quot;);</span>
+<span class="nc" id="L362">        return Store.of(r);</span>
+    }
+
+    static void platformAuth(HttpExchange ex) {
+<span class="nc" id="L366">        String h = ex.getRequestHeaders().getFirst(&quot;Authorization&quot;);</span>
+<span class="nc bnc" id="L367" title="All 4 branches missed.">        if (h == null || !h.startsWith(&quot;Bearer &quot;)) throw new ApiException(401, &quot;Please login first&quot;);</span>
+<span class="nc" id="L368">        Store.Session se = Store.I.session(h.substring(7).trim());</span>
+<span class="nc bnc" id="L369" title="All 4 branches missed.">        if (se == null || !se.role().equals(&quot;PLATFORM&quot;)) throw new ApiException(401, &quot;Session expired, please login again&quot;);</span>
+<span class="nc" id="L370">    }</span>
+
+    static String token(HttpExchange ex) {
+<span class="nc" id="L373">        String h = ex.getRequestHeaders().getFirst(&quot;Authorization&quot;);</span>
+<span class="nc bnc" id="L374" title="All 4 branches missed.">        return h != null &amp;&amp; h.startsWith(&quot;Bearer &quot;) ? h.substring(7).trim() : null;</span>
+    }
+
+    static Store.Session auth(HttpExchange ex, String... roles) {
+<span class="nc" id="L378">        String h = ex.getRequestHeaders().getFirst(&quot;Authorization&quot;);</span>
+<span class="nc bnc" id="L379" title="All 4 branches missed.">        if (h == null || !h.startsWith(&quot;Bearer &quot;)) throw new ApiException(401, &quot;Please login first&quot;);</span>
+<span class="nc" id="L380">        Store.Session se = storeFor(ex).session(h.substring(7).trim());</span>
+<span class="nc bnc" id="L381" title="All 2 branches missed.">        if (se == null) throw new ApiException(401, &quot;Session expired, please login again&quot;);</span>
+<span class="nc bnc" id="L382" title="All 2 branches missed.">        if (!Arrays.asList(roles).contains(se.role())) throw new ApiException(403, &quot;You do not have permission&quot;);</span>
+<span class="nc" id="L383">        return se;</span>
+    }
+
+    @SuppressWarnings(&quot;unchecked&quot;)
+    static Map&lt;String, Object&gt; body(HttpExchange ex) throws IOException {
+<span class="nc" id="L388">        byte[] raw = ex.getRequestBody().readNBytes((2 &lt;&lt; 20) + 1);</span>
+<span class="nc bnc" id="L389" title="All 2 branches missed.">        if (raw.length &gt; (2 &lt;&lt; 20)) throw new ApiException(413, &quot;Request body is too large&quot;);</span>
+<span class="nc" id="L390">        String txt = new String(raw, StandardCharsets.UTF_8);</span>
+        try {
+<span class="nc" id="L392">            Object o = Json.parse(txt);</span>
+<span class="nc bnc" id="L393" title="All 2 branches missed.">            if (o instanceof Map) return (Map&lt;String, Object&gt;) o;</span>
+<span class="nc" id="L394">        } catch (RuntimeException ignored) {}</span>
+<span class="nc" id="L395">        throw new ApiException(400, &quot;Invalid request data&quot;);</span>
+    }
+
+    static int id(String s) {
+<span class="nc" id="L399">        try { return Integer.parseInt(s); } catch (NumberFormatException e) { throw new ApiException(404, &quot;Not found&quot;); }</span>
+    }
+
+    static long parseLong(String value, long fallback) {
+<span class="nc bnc" id="L403" title="All 2 branches missed.">        try { return value == null ? fallback : Long.parseLong(value); }</span>
+<span class="nc" id="L404">        catch (NumberFormatException e) { return fallback; }</span>
+    }
+
+    // ------------------------------------------------------------------
+    static void staticFile(HttpExchange ex, String path) throws IOException {
+<span class="nc bnc" id="L409" title="All 2 branches missed.">        if (!ex.getRequestMethod().equals(&quot;GET&quot;)) { send(ex, 405, &quot;text/plain&quot;, &quot;Method not allowed&quot;.getBytes()); return; }</span>
+<span class="nc bnc" id="L410" title="All 2 branches missed.">        if (path.equals(&quot;/&quot;)) path = &quot;/index.html&quot;;</span>
+<span class="nc" id="L411">        Path f = WEB.resolve(path.substring(1)).normalize();</span>
+<span class="nc bnc" id="L412" title="All 4 branches missed.">        if (!f.startsWith(WEB) || !Files.isRegularFile(f)) {</span>
+<span class="nc" id="L413">            send(ex, 404, &quot;text/plain; charset=utf-8&quot;, &quot;404 - Page not found&quot;.getBytes(StandardCharsets.UTF_8));</span>
+<span class="nc" id="L414">            return;</span>
+        }
+<span class="nc" id="L416">        String n = f.getFileName().toString().toLowerCase();</span>
+<span class="nc bnc" id="L417" title="All 2 branches missed.">        String type = n.endsWith(&quot;.html&quot;) ? &quot;text/html; charset=utf-8&quot;</span>
+<span class="nc bnc" id="L418" title="All 2 branches missed.">                : n.endsWith(&quot;.css&quot;) ? &quot;text/css; charset=utf-8&quot;</span>
+<span class="nc bnc" id="L419" title="All 2 branches missed.">                : n.endsWith(&quot;.js&quot;) ? &quot;application/javascript; charset=utf-8&quot;</span>
+<span class="nc bnc" id="L420" title="All 2 branches missed.">                : n.endsWith(&quot;.svg&quot;) ? &quot;image/svg+xml&quot;</span>
+<span class="nc bnc" id="L421" title="All 2 branches missed.">                : n.endsWith(&quot;.png&quot;) ? &quot;image/png&quot;</span>
+<span class="nc" id="L422">                : &quot;application/octet-stream&quot;;</span>
+<span class="nc" id="L423">        send(ex, 200, type, Files.readAllBytes(f));</span>
+<span class="nc" id="L424">    }</span>
+
+    static void send(HttpExchange ex, int code, String type, byte[] body) throws IOException {
+<span class="nc" id="L427">        ex.getResponseHeaders().set(&quot;Content-Type&quot;, type);</span>
+<span class="nc" id="L428">        ex.getResponseHeaders().set(&quot;Cache-Control&quot;, &quot;no-store&quot;);</span>
+<span class="nc" id="L429">        ex.getResponseHeaders().set(&quot;X-Content-Type-Options&quot;, &quot;nosniff&quot;);</span>
+<span class="nc" id="L430">        ex.getResponseHeaders().set(&quot;X-Frame-Options&quot;, &quot;DENY&quot;);</span>
+<span class="nc" id="L431">        ex.getResponseHeaders().set(&quot;Referrer-Policy&quot;, &quot;same-origin&quot;);</span>
+<span class="nc" id="L432">        ex.sendResponseHeaders(code, body.length);</span>
+<span class="nc" id="L433">        ex.getResponseBody().write(body);</span>
+<span class="nc" id="L434">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

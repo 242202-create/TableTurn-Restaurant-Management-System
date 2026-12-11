@@ -15,13 +15,26 @@ import java.util.*;
 import java.util.concurrent.Executors;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import javax.swing.SwingUtilities;
 
 /** Web server + REST API. Port: command-line argument, else PORT environment variable (hosting), else 8080. */
 public class Main {
     private static final Logger LOGGER = Logger.getLogger(Main.class.getName());
     static final Path WEB = Paths.get(System.getenv("TT_WEB_DIR") == null ? "web" : System.getenv("TT_WEB_DIR")).toAbsolutePath().normalize();
 
+    /**
+     * Starts the web server or, with {@code --swing}, the desktop staff dashboard.
+     *
+     * @param args optional port number or the Swing dashboard switch
+     * @throws Exception when server startup fails
+     */
     public static void main(String[] args) throws Exception {
+        if (args.length == 1 && "--swing".equals(args[0])) {
+            Store.I.load();
+            Store.loadAll();
+            SwingUtilities.invokeLater(() -> new StaffSwingApp().setVisible(true));
+            return;
+        }
         String envPort = System.getenv("PORT");
         int port = args.length > 0 ? Integer.parseInt(args[0]) : envPort != null && !envPort.isBlank() ? Integer.parseInt(envPort.trim()) : 8080;
         Store.I.load();
@@ -40,7 +53,7 @@ public class Main {
             LOGGER.log(Level.INFO, "Phone: http://{0}:{1}/ (same WiFi)", new Object[]{lanIp(), port});
         }
         LOGGER.log(Level.INFO, "Platform: {0}/platform.html",
-                (Store.HOSTED ? "" : "http://localhost:" + port));
+                Store.HOSTED ? "" : "http://localhost:" + port);
         for (String n : Store.I.startupNotes) LOGGER.log(Level.INFO, n);
         LOGGER.log(Level.INFO, "==========================================");
     }
@@ -52,7 +65,9 @@ public class Main {
                 for (InetAddress a : Collections.list(ni.getInetAddresses()))
                     if (a instanceof java.net.Inet4Address) return a.getHostAddress();
             }
-        } catch (Exception ignored) {}
+        } catch (Exception e) {
+            LOGGER.log(Level.FINE, "Could not enumerate network interfaces", e);
+        }
         return "localhost";
     }
 
@@ -406,21 +421,30 @@ public class Main {
 
     // ------------------------------------------------------------------
     static void staticFile(HttpExchange ex, String path) throws IOException {
-        if (!ex.getRequestMethod().equals("GET")) { send(ex, 405, "text/plain", "Method not allowed".getBytes()); return; }
+        if (!ex.getRequestMethod().equals("GET")) {
+            send(ex, 405, "text/plain; charset=utf-8",
+                    "Method not allowed".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
         if (path.equals("/")) path = "/index.html";
         Path f = WEB.resolve(path.substring(1)).normalize();
         if (!f.startsWith(WEB) || !Files.isRegularFile(f)) {
             send(ex, 404, "text/plain; charset=utf-8", "404 - Page not found".getBytes(StandardCharsets.UTF_8));
             return;
         }
-        String n = f.getFileName().toString().toLowerCase();
-        String type = n.endsWith(".html") ? "text/html; charset=utf-8"
-                : n.endsWith(".css") ? "text/css; charset=utf-8"
-                : n.endsWith(".js") ? "application/javascript; charset=utf-8"
-                : n.endsWith(".svg") ? "image/svg+xml"
-                : n.endsWith(".png") ? "image/png"
-                : "application/octet-stream";
-        send(ex, 200, type, Files.readAllBytes(f));
+        send(ex, 200, contentType(f), Files.readAllBytes(f));
+    }
+
+    private static String contentType(Path file) {
+        Path fileName = file.getFileName();
+        if (fileName == null) return "application/octet-stream";
+        String name = fileName.toString().toLowerCase(Locale.ROOT);
+        if (name.endsWith(".html")) return "text/html; charset=utf-8";
+        if (name.endsWith(".css")) return "text/css; charset=utf-8";
+        if (name.endsWith(".js")) return "application/javascript; charset=utf-8";
+        if (name.endsWith(".svg")) return "image/svg+xml";
+        if (name.endsWith(".png")) return "image/png";
+        return "application/octet-stream";
     }
 
     static void send(HttpExchange ex, int code, String type, byte[] body) throws IOException {

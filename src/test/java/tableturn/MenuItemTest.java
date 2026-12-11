@@ -31,4 +31,12 @@ public class MenuItemTest {
         map.put("price", 100.0);
         assertTrue(MenuItem.fromMap(map).available);
     }
+
+    @Test
+    public void imageVersionRemainsNonNegativeForMinimumIntegerHash() {
+        MenuItem item = new MenuItem();
+        item.image = "polygenelubricants";
+
+        assertEquals(2_147_483_648L, item.toMap().get("imgVer"));
+    }
 }

@@ -2,11 +2,20 @@ package tableturn;
 
 /** Strategy implementation for cash settlement. */
 public final class CashPaymentStrategy implements PaymentStrategy {
+    /** {@inheritDoc} */
     @Override
     public boolean supports(Order order) {
         return order != null && "CASH".equals(order.paymentMethod);
     }
 
+    /**
+     * Settles an unpaid cash order and records any change due.
+     *
+     * @param order order to settle
+     * @param amount cash received from the customer
+     * @return the updated order
+     * @throws ValidationException when the order or payment amount is invalid
+     */
     @Override
     public Order settle(Order order, double amount) {
         if (order == null) throw new ValidationException("Order is required");

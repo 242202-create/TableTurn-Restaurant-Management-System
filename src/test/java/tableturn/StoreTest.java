@@ -64,6 +64,27 @@ public class StoreTest {
     }
 
     @Test
+    public void duplicateCartEntriesCannotExceedItemQuantityLimit() {
+        Store store = newStore();
+        store.addMenu(Map.of("name", "Pizza", "price", 100.0));
+        Map<String, Object> request = new LinkedHashMap<>();
+        request.put("type", "PARCEL");
+        request.put("paymentMethod", "CASH");
+        request.put("items", List.of(
+                Map.of("itemId", 1.0, "qty", 30.0),
+                Map.of("itemId", 1.0, "qty", 21.0)));
+
+        try {
+            store.createOrder(request, new Store.Session("admin", "ADMIN",
+                    System.currentTimeMillis() + 60_000));
+            fail("Expected ApiException");
+        } catch (ApiException e) {
+            assertEquals(400, e.code);
+            assertEquals("Maximum 50 of one item", e.getMessage());
+        }
+    }
+
+    @Test
     public void dineInRequiresValidTableAndRejectsOutOfRangeTable() {
         Store store = newStore();
         Map<String, Object> orderRequest = new LinkedHashMap<>();

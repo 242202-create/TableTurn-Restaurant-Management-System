@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CashPaymentStrategy.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">TableTurn</a> &gt; <a href="index.source.html" class="el_package">tableturn</a> &gt; <span class="el_source">CashPaymentStrategy.java</span></div><h1>CashPaymentStrategy.java</h1><pre class="source lang-java linenums">package tableturn;
+
+/** Strategy implementation for cash settlement. */
+<span class="fc" id="L4">public final class CashPaymentStrategy implements PaymentStrategy {</span>
+    /** {@inheritDoc} */
+    @Override
+    public boolean supports(Order order) {
+<span class="pc bpc" id="L8" title="2 of 4 branches missed.">        return order != null &amp;&amp; &quot;CASH&quot;.equals(order.paymentMethod);</span>
+    }
+
+    /**
+     * Settles an unpaid cash order and records any change due.
+     *
+     * @param order order to settle
+     * @param amount cash received from the customer
+     * @return the updated order
+     * @throws ValidationException when the order or payment amount is invalid
+     */
+    @Override
+    public Order settle(Order order, double amount) {
+<span class="pc bpc" id="L21" title="1 of 2 branches missed.">        if (order == null) throw new ValidationException(&quot;Order is required&quot;);</span>
+<span class="fc bfc" id="L22" title="All 2 branches covered.">        if (order.status.equals(&quot;CANCELLED&quot;)) throw new ValidationException(&quot;This order is cancelled&quot;);</span>
+<span class="fc bfc" id="L23" title="All 2 branches covered.">        if (order.paymentStatus.equals(&quot;PAID&quot;)) throw new ValidationException(&quot;This bill is already paid&quot;);</span>
+<span class="pc bpc" id="L24" title="1 of 2 branches missed.">        if (!supports(order)) throw new ValidationException(&quot;Use the selected payment method to settle this order&quot;);</span>
+<span class="pc bpc" id="L25" title="2 of 4 branches missed.">        if (Double.isNaN(amount) || amount &gt; 10_000_000)</span>
+<span class="nc" id="L26">            throw new ValidationException(&quot;Enter the cash amount received&quot;);</span>
+<span class="fc bfc" id="L27" title="All 2 branches covered.">        if (amount + 0.0001 &lt; order.total)</span>
+<span class="fc" id="L28">            throw new ValidationException(&quot;Cash received is less than the bill total&quot;);</span>
+<span class="fc" id="L29">        order.cashReceived = Math.round(amount * 100.0) / 100.0;</span>
+<span class="fc" id="L30">        order.change = Math.round((amount - order.total) * 100.0) / 100.0;</span>
+<span class="fc" id="L31">        order.paymentStatus = &quot;PAID&quot;;</span>
+<span class="fc" id="L32">        order.paidAt = order.updatedAt = System.currentTimeMillis();</span>
+<span class="fc" id="L33">        return order;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

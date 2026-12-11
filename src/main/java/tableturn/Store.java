@@ -1,6 +1,7 @@
 package tableturn;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.*;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -10,20 +11,25 @@ import javax.crypto.Mac;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.SecretKeySpec;
 import javax.crypto.spec.PBEKeySpec;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * All business logic + data storage.
  * Data is kept in memory and saved to data/tableturn.json after every change.
  */
 public final class Store {
+    private static final Logger LOGGER = Logger.getLogger(Store.class.getName());
     /** true when running on a hosting service (hosting services always set PORT). */
     public static final boolean HOSTED = System.getenv("PORT") != null;
     // HOSTED must be declared before I, because the constructor below reads it.
     private static final Map<String, Store> REG = new LinkedHashMap<>();   // extra restaurants (slug -> store)
     public static final Store I = new Store("default", Paths.get(env("TT_DATA_DIR", "data"), "tableturn.json"), true);
 
+    /** Authenticated actor and session expiration data. */
     public record Session(String user, String role, long exp) {}
 
+    /** Restaurant URL slug. */
     public final String slug;
     private final Path file;
     private final boolean isDefault;
@@ -275,6 +281,7 @@ public final class Store {
         return null;
     }
 
+    /** Returns staff accounts for the administrator screen without credentials. */
     public synchronized List<Object> adminStaff() {
         List<Object> l = new ArrayList<>();
         for (Map.Entry<String, String[]> e : users.entrySet())
@@ -346,6 +353,12 @@ public final class Store {
     }
 
     /** 03001234567, +92 300 1234567, 923001234567 all become 03001234567. */
+    /**
+     * Normalizes a phone number into the account lookup format.
+     *
+     * @param raw supplied phone number
+     * @return normalized digits
+     */
     public static String normPhone(String raw) {
         String d = raw.replaceAll("\\D", "");
         if (d.startsWith("92") && d.length() == 12) d = "0" + d.substring(2);
@@ -377,6 +390,13 @@ public final class Store {
     }
 
     /** New user: create an account and log in immediately. */
+    /**
+     * Creates a customer account and starts an authenticated session.
+     *
+     * @param in validated signup fields
+     * @param ip client address for rate limiting
+     * @return customer session token and safe customer details
+     */
     public Map<String, Object> signup(Map<String, Object> in, String ip) {
         String name = clean(in.get("name"), 40);
         String pass = Json.s(in.get("password"));
@@ -411,6 +431,14 @@ public final class Store {
     }
 
     /** Existing user: login directly with mobile number + password. */
+    /**
+     * Authenticates a customer using a phone number and password.
+     *
+     * @param phoneRaw supplied phone number
+     * @param pass account password
+     * @param ip client address for rate limiting
+     * @return customer session token and safe customer details
+     */
     public Map<String, Object> customerLogin(String phoneRaw, String pass, String ip) {
         String phone;
         try { phone = normPhone(phoneRaw); } catch (ApiException e) { throw new ApiException(401, "Wrong mobile number or password"); }
@@ -567,9 +595,9 @@ public final class Store {
         for (Map<String, Object> existing : feedback)
             if (Json.n0(existing.get("customerId")) == order.customerId && Json.n0(existing.get("orderId")) == orderId
                     && Json.s(existing.get("type")).equals(type)
-                    && (type.equals("FOOD") ? Json.n0(existing.get("itemId")) == itemId
-                        : type.equals("STAFF") ? Json.s(existing.get("department")).equals(department)
-                            && Json.s(existing.get("target")).equals(clean(in.get("target"), 60)) : true))
+                    && (!type.equals("FOOD") || Json.n0(existing.get("itemId")) == itemId)
+                    && (!type.equals("STAFF") || Json.s(existing.get("department")).equals(department)
+                        && Json.s(existing.get("target")).equals(clean(in.get("target"), 60))))
                 throw new ApiException(409, "You have already submitted this feedback for the order");
         int overall = (int) Json.n0(in.get("rating"));
         if (overall < 1 || overall > 5) throw new ApiException(400, "Rating must be between 1 and 5");
@@ -720,6 +748,7 @@ public final class Store {
     }
 
     // ----- admin: see customers and give a temporary password to someone who forgot theirs -----
+    /** Returns customer account summaries without password credentials. */
     public synchronized List<Object> adminCustomers() {
         List<Object> l = new ArrayList<>();
         for (int i = customers.size() - 1; i >= 0; i--) {
@@ -770,6 +799,13 @@ public final class Store {
     }
 
     /** Customer page asks this when opened from a table QR. */
+    /**
+     * Checks that a dine-in table key matches the configured table.
+     *
+     * @param no table number
+     * @param key secret key from the table QR code
+     * @return validation result and safe restaurant details
+     */
     public synchronized Map<String, Object> checkTable(String no, String key) {
         if (!tableKeyOk(Json.n(no), key))
             throw new ApiException(400, "This table QR code is not valid. Please scan the QR code on your table.");
@@ -777,6 +813,7 @@ public final class Store {
     }
 
     /** Admin: one key per table, used to print the table QR codes. */
+    /** Returns staff-only table QR tokens for printing. */
     public synchronized Map<String, Object> qrTokens() {
         List<Object> l = new ArrayList<>();
         for (int i = 1; i <= tables; i++) l.add(Map.of("table", i, "key", tableToken(i)));
@@ -784,6 +821,7 @@ public final class Store {
     }
 
     /** Admin: new secret. All printed table QR codes stop working (use if a QR leaked). */
+    /** Replaces all table QR keys and persists the new secrets. */
     public synchronized Map<String, Object> rotateQrKeys() {
         tableSecret = hex(randomBytes(24));
         save();
@@ -807,13 +845,17 @@ public final class Store {
         if (!Files.isDirectory(dir)) return;
         try (var ds = Files.newDirectoryStream(dir)) {
             for (Path d : ds) {
-                String sl = d.getFileName().toString();
+                Path directoryName = d.getFileName();
+                if (directoryName == null) continue;
+                String sl = directoryName.toString();
                 if (!sl.matches("[a-z0-9-]{3,30}") || !Files.exists(d.resolve("tableturn.json"))) continue;
                 Store st = new Store(sl, d.resolve("tableturn.json"), false);
                 st.load();
                 synchronized (REG) { REG.put(sl, st); }
             }
-        } catch (IOException e) { System.err.println("Could not read restaurants folder: " + e.getMessage()); }
+        } catch (IOException e) {
+            LOGGER.log(Level.WARNING, "Could not read restaurants folder " + dir, e);
+        }
     }
 
     public static Map<String, Object> createRestaurant(String name, String slug, String adminUser, String adminPass) {
@@ -824,7 +866,7 @@ public final class Store {
         synchronized (REG) {
             if (REG.containsKey(slug)) throw new ApiException(409, "This link name is already used");
             st = new Store(slug, Paths.get(env("TT_DATA_DIR", "data"), "restaurants", slug, "tableturn.json"), false);
-            st.restaurantName = name;
+            st.setRestaurantName(name);
             st.load();   // creates the table secret; a new restaurant starts with an EMPTY menu
             Map<String, Object> in = new LinkedHashMap<>();
             in.put("username", adminUser); in.put("role", "OWNER"); in.put("password", adminPass);
@@ -862,7 +904,18 @@ public final class Store {
         return m;
     }
 
+    private synchronized void setRestaurantName(String name) {
+        restaurantName = name;
+    }
+
     /** The owner of the whole system (platform page) logs in with TT_PLATFORM_PASS (or the main admin password). */
+    /**
+     * Authenticates the platform owner.
+     *
+     * @param pass platform password
+     * @param ip client address for rate limiting
+     * @return platform session token
+     */
     public Map<String, Object> platformLogin(String pass, String ip) {
         String want = env("TT_PLATFORM_PASS", users.get("admin")[0]);
         String k = "platform-ip:" + ip;
@@ -887,9 +940,9 @@ public final class Store {
         m.put("tagline", tagline); m.put("phone", phone); m.put("address", address); m.put("website", website);
         m.put("currency", currency);
         m.put("hasLogo", !logo.isEmpty());
-        m.put("logoVer", logo.isEmpty() ? 0 : Math.abs(logo.hashCode()));
+        m.put("logoVer", logo.isEmpty() ? 0 : Integer.toUnsignedLong(logo.hashCode()));
         m.put("hasPamphlet", !pamphlet.isEmpty());
-        m.put("pamphletVer", pamphlet.isEmpty() ? 0 : Math.abs(pamphlet.hashCode()));
+        m.put("pamphletVer", pamphlet.isEmpty() ? 0 : Integer.toUnsignedLong(pamphlet.hashCode()));
         m.put("prepMinutes", prepMinutes);
         m.put("openingHours", openingHours);
         m.put("restaurantOpen", restaurantOpen);
@@ -1006,6 +1059,13 @@ public final class Store {
     public synchronized Map<String, Object> eta() { return Map.of("minutes", estimateMinutes()); }
 
     /** Kitchen / admin sets how many minutes from NOW the order will be ready. */
+    /**
+     * Updates an order's ready-time estimate.
+     *
+     * @param id order identifier
+     * @param minutes new estimate in minutes
+     * @return updated ETA
+     */
     public synchronized Map<String, Object> setEta(int id, double minutes) {
         Order o = findOrder(id);
         if (o == null) throw new ApiException(404, "Order not found");
@@ -1039,6 +1099,12 @@ public final class Store {
         if (in.containsKey("image")) m.image = checkImage(Json.s(in.get("image")));
     }
 
+    /**
+     * Adds a validated menu item.
+     *
+     * @param in menu item fields
+     * @return created menu item
+     */
     public synchronized Map<String, Object> addMenu(Map<String, Object> in) {
         MenuItem m = new MenuItem();
         fillMenu(m, in);
@@ -1057,6 +1123,13 @@ public final class Store {
     }
 
     /** Kitchen/admin: mark an item available or sold out (price and name stay admin-only). */
+    /**
+     * Changes whether an existing menu item may be ordered.
+     *
+     * @param id menu item identifier
+     * @param available true when the item is available
+     * @return updated menu item
+     */
     public synchronized Map<String, Object> setAvailability(int id, boolean available) {
         MenuItem m = findMenu(id);
         if (m == null) throw new ApiException(404, "Menu item not found");
@@ -1073,9 +1146,25 @@ public final class Store {
     }
 
     // ===================== orders (features 2, 3, 4) =====================
+    /**
+     * Creates an order from validated customer or staff input and persists it.
+     *
+     * <p>Preconditions: the restaurant is open, the session is valid, the order
+     * type and payment method are supported, and every requested item is
+     * available with a quantity from 1 to 50. For customer dine-in orders, the
+     * table key must match a configured table.</p>
+     *
+     * <p>Postconditions: server-side menu prices and tax determine the bill;
+     * the order receives a unique identifier and queue estimate; persisted
+     * state and registered observers are updated exactly once.</p>
+     *
+     * @param in order fields and requested item quantities
+     * @param se authenticated customer or staff session
+     * @return the created order representation
+     * @throws ApiException when a precondition is not met
+     */
     public synchronized Map<String, Object> createOrder(Map<String, Object> in, Session se) {
         boolean staff = !se.role().equals("CUSTOMER");   // staff can place walk-in orders for customers
-        if (!restaurantOpen) throw new ApiException(400, "The restaurant is currently closed and is not accepting orders");
         Customer cu = null;
         if (!staff) {
             cu = findCustomer(Integer.parseInt(se.user()));
@@ -1085,65 +1174,10 @@ public final class Store {
                 if (x.customerId == cu.id && !x.status.equals("CANCELLED") && !(x.status.equals("COMPLETED") && x.paymentStatus.equals("PAID"))) open++;
             if (open >= 5) throw new ApiException(409, "You already have 5 open orders. Review an existing order before placing another.");
         }
-        String type = Json.s(in.get("type")).toUpperCase();
-        if (!type.equals("DINE_IN") && !type.equals("PARCEL"))
-            throw new ApiException(400, "Order type must be DINE_IN or PARCEL");
-        Order o = new Order();
-        o.type = type;
-        o.customerId = cu != null ? cu.id : 0;
-
-        if (type.equals("DINE_IN")) {
-            double t = Json.n(in.get("table"));
-            boolean okTable = staff ? (t >= 1 && t <= tables && t == Math.floor(t)) : tableKeyOk(t, Json.s(in.get("tableKey")));
-            if (!okTable)
-                throw new ApiException(400, staff ? "Choose a valid table number (1-" + tables + ")" : "Dine-in orders need the QR code on your table. Please scan it, or order a parcel.");
-            o.table = String.valueOf((int) t);
-        }
-        if (cu != null) { o.customerName = cu.name; o.phone = cu.phone; }   // taken from the account, not from the browser
-        else { o.customerName = clean(in.get("name"), 40); o.phone = clean(in.get("phone"), 20); if (o.customerName.isEmpty()) o.customerName = "Walk-in"; }
-        o.note = clean(in.get("note"), 200);
-        o.paymentMethod = Json.s(in.get("paymentMethod")).trim().toUpperCase();
-        if (staff && o.paymentMethod.isEmpty()) o.paymentMethod = "CASH";
-        if (o.paymentMethod.equals("CARD")) o.paymentMethod = "CREDIT_CARD";
-        if (!paymentMethods.containsKey(o.paymentMethod) || !paymentMethods.get(o.paymentMethod)
-                || !paymentMethodConfigured(o.paymentMethod))
-            throw new ApiException(400, "This payment method is currently unavailable");
-        o.paymentStatus = o.paymentMethod.equals("CASH") ? "UNPAID" : "PENDING";
-
-        Object raw = in.get("items");
-        if (!(raw instanceof List) || ((List<?>) raw).isEmpty()) throw new ApiException(400, "Your cart is empty");
-        Map<Integer, Integer> qty = new LinkedHashMap<>();
-        for (Object x : (List<?>) raw) {
-            if (!(x instanceof Map)) throw new ApiException(400, "Invalid items");
-            Map<?, ?> mm = (Map<?, ?>) x;
-            double id = Json.n(mm.get("itemId")), q = Json.n(mm.get("qty"));
-            if (!(id >= 1 && id <= Integer.MAX_VALUE) || id != Math.floor(id)
-                    || !(q >= 1 && q <= 50) || q != Math.floor(q))
-                throw new ApiException(400, "Invalid item or quantity (quantity must be 1-50)");
-            qty.merge((int) id, (int) q, Integer::sum);
-        }
-        if (qty.size() > 40) throw new ApiException(400, "Too many different items in one order");
-
-        double sub = 0;
-        for (Map.Entry<Integer, Integer> e : qty.entrySet()) {
-            MenuItem mi = findMenu(e.getKey());
-            if (mi == null) throw new ApiException(400, "An item in your cart is no longer on the menu");
-            if (!mi.available) throw new ApiException(400, mi.name + " is sold out");
-            if (e.getValue() > 50) throw new ApiException(400, "Maximum 50 of one item");
-            OrderItem oi = new OrderItem();
-            oi.itemId = mi.id; oi.name = mi.name; oi.price = mi.price; oi.qty = e.getValue();
-            o.items.add(oi);
-            sub += mi.price * e.getValue();
-        }
-        o.taxPercent = taxPercent;
-        BillCalculator.Bill bill = new BillCalculator(taxPercent).calculate(sub, 1);
-        o.subtotal = bill.subtotal();
-        o.tax = bill.tax();
-        o.total = bill.total();
-        o.id = nextOrderId++;
-        o.createdAt = o.updatedAt = System.currentTimeMillis();
-        o.etaMinutes = estimateMinutes();   // counted before this order joins the queue
-        o.readyBy = o.createdAt + o.etaMinutes * 60_000L;
+        long now = System.currentTimeMillis();
+        Order o = OrderFactory.create(in, cu, staff, restaurantOpen, tables, paymentMethods,
+                this::paymentMethodConfigured, this::tableKeyOk, taxPercent, menu,
+                nextOrderId++, now, estimateMinutes());
         orders.add(o);
         save();
         return o.toMap();
@@ -1169,6 +1203,14 @@ public final class Store {
     }
 
     /** Kitchen flow: PENDING -> PREPARING -> READY -> COMPLETED. Admin may cancel an unpaid pending order. */
+    /**
+     * Applies an allowed order state transition for the given staff role.
+     *
+     * @param id order identifier
+     * @param next requested status
+     * @param role actor role
+     * @return updated order
+     */
     public synchronized Map<String, Object> setStatus(int id, String next, String role) {
         Order o = findOrder(id);
         if (o == null) throw new ApiException(404, "Order not found");
@@ -1197,12 +1239,20 @@ public final class Store {
     public synchronized Map<String, Object> pay(int id, double received) {
         Order o = findOrder(id);
         if (o == null) throw new ApiException(404, "Order not found");
-        new CashPaymentStrategy().settle(o, received);
+        PaymentStrategyFactory.create(o.paymentMethod).settle(o, received);
         save();
         return o.toMap();
     }
 
     /** Confirm a card/online payment only after a payment gateway callback or staff verification. */
+    /**
+     * Records the result and reference of an externally verified payment.
+     *
+     * @param id order identifier
+     * @param status payment status
+     * @param reference verified transaction reference
+     * @return updated order payment state
+     */
     public synchronized Map<String, Object> confirmPayment(int id, String status, String reference) {
         Order o = findOrder(id);
         if (o == null) throw new ApiException(404, "Order not found");
@@ -1285,77 +1335,9 @@ public final class Store {
             String successUrl = site + "/" + restaurantQuery + (restaurantQuery.isEmpty() ? "?" : "&") + "payment=success&orderId=" + id;
             String cancelUrl = site + "/" + restaurantQuery + (restaurantQuery.isEmpty() ? "?" : "&") + "payment=cancel&orderId=" + id;
             try {
-                if (!previousSession.isEmpty() && !previousSession.startsWith("cs_"))
-                    throw new ApiException(409, "This order has an unrecognized payment reference. Contact the restaurant.");
-                if (previousSession.startsWith("cs_")) {
-                    Map<String, Object> existing = StripeGateway.getCheckout(secret, previousSession);
-                    if (existing == null)
-                        throw new ApiException(502, "Could not verify the previous Stripe checkout. Contact the restaurant before retrying.");
-                    String checkoutStatus = Json.s(existing.get("status"));
-                    if (checkoutStatus.equals("open")) {
-                        if (Json.s(existing.get("url")).isEmpty())
-                            throw new ApiException(502, "Stripe returned an invalid checkout session");
-                        synchronized (this) {
-                            Order current = findOrder(id);
-                            if (current == null || current.status.equals("CANCELLED") || current.paymentStatus.equals("PAID"))
-                                throw new ApiException(409, "This order can no longer be paid");
-                            if (previousSession.equals(current.paymentReference))
-                                return Map.of("url", Json.s(existing.get("url")));
-                        }
-                    }
-                    if (checkoutStatus.equals("complete")) {
-                        if (Json.s(existing.get("payment_status")).equals("paid")) {
-                            synchronized (this) {
-                                Order current = findOrder(id);
-                                if (current != null && previousSession.equals(current.paymentReference)) {
-                                    confirmStripeWebhook(Map.of("type", "checkout.session.completed",
-                                        "data", Map.of("object", existing)));
-                                }
-                            }
-                            throw new ApiException(409, "Stripe has completed this payment. Refresh the order status.");
-                        }
-                        synchronized (this) {
-                            Order current = findOrder(id);
-                            if (current == null || !previousSession.equals(current.paymentReference))
-                                throw new ApiException(409, "The checkout session changed. Please try again.");
-                            if (!current.paymentStatus.equals("FAILED"))
-                                throw new ApiException(409, "This Stripe payment is still processing. Wait for confirmation before retrying.");
-                            current.paymentReference = "";
-                            current.stripeCheckoutAttempt++;
-                            current.updatedAt = System.currentTimeMillis();
-                            save();
-                            attempt = current.stripeCheckoutAttempt;
-                        }
-                    }
-                    else if (!checkoutStatus.equals("expired"))
-                        throw new ApiException(502, "Stripe returned an unexpected checkout status. Contact the restaurant.");
-                    if (checkoutStatus.equals("expired")) {
-                        synchronized (this) {
-                            Order current = findOrder(id);
-                            if (current == null || current.status.equals("CANCELLED") || current.paymentStatus.equals("PAID"))
-                                throw new ApiException(409, "This order can no longer be paid");
-                            if (!previousSession.equals(current.paymentReference))
-                                throw new ApiException(409, "The checkout session changed. Please try again.");
-                            current.paymentReference = "";
-                            current.stripeCheckoutAttempt++;
-                            current.updatedAt = System.currentTimeMillis();
-                            save();
-                            attempt = current.stripeCheckoutAttempt;
-                        }
-                    }
-                } else {
-                    synchronized (this) {
-                        Order current = findOrder(id);
-                        if (current == null || current.status.equals("CANCELLED") || current.paymentStatus.equals("PAID"))
-                            throw new ApiException(409, "This order can no longer be paid");
-                        if (current.paymentReference.isEmpty() && current.stripeCheckoutAttempt == 0) {
-                            current.stripeCheckoutAttempt = 1;
-                            current.updatedAt = System.currentTimeMillis();
-                            save();
-                        }
-                        attempt = current.stripeCheckoutAttempt;
-                    }
-                }
+                CheckoutAttempt prepared = prepareCheckoutAttempt(id, previousSession, secret, attempt);
+                if (!prepared.url().isEmpty()) return Map.of("url", prepared.url());
+                attempt = prepared.attempt();
                 Map<String, Object> checkout = StripeGateway.createCheckout(secret, currencyCode, amountMinor,
                     successUrl, cancelUrl, slug, id, attempt);
                 synchronized (this) {
@@ -1376,6 +1358,88 @@ public final class Store {
             }
         }
     }
+
+    private CheckoutAttempt prepareCheckoutAttempt(int id, String previousSession, String secret, int attempt)
+            throws IOException, InterruptedException {
+            if (!previousSession.isEmpty() && !previousSession.startsWith("cs_"))
+                throw new ApiException(409, "This order has an unrecognized payment reference. Contact the restaurant.");
+            if (previousSession.isEmpty()) {
+                synchronized (this) {
+                    Order current = findOrder(id);
+                    if (current == null || current.status.equals("CANCELLED") || current.paymentStatus.equals("PAID"))
+                        throw new ApiException(409, "This order can no longer be paid");
+                    if (current.paymentReference.isEmpty() && current.stripeCheckoutAttempt == 0) {
+                        current.stripeCheckoutAttempt = 1;
+                        current.updatedAt = System.currentTimeMillis();
+                        save();
+                    }
+                    return new CheckoutAttempt(current.stripeCheckoutAttempt, "");
+                }
+            }
+
+            Map<String, Object> existing = StripeGateway.getCheckout(secret, previousSession);
+            if (existing == null)
+                throw new ApiException(502, "Could not verify the previous Stripe checkout. Contact the restaurant before retrying.");
+            String checkoutStatus = Json.s(existing.get("status"));
+            if (checkoutStatus.equals("open")) {
+                if (Json.s(existing.get("url")).isEmpty())
+                    throw new ApiException(502, "Stripe returned an invalid checkout session");
+                synchronized (this) {
+                    Order current = findOrder(id);
+                    if (current == null || current.status.equals("CANCELLED") || current.paymentStatus.equals("PAID"))
+                        throw new ApiException(409, "This order can no longer be paid");
+                    if (previousSession.equals(current.paymentReference))
+                        return new CheckoutAttempt(attempt, Json.s(existing.get("url")));
+                }
+            }
+            if (checkoutStatus.equals("complete")) {
+                if (Json.s(existing.get("payment_status")).equals("paid")) {
+                    synchronized (this) {
+                        Order current = findOrder(id);
+                        if (current != null && previousSession.equals(current.paymentReference))
+                            confirmStripeWebhook(Map.of("type", "checkout.session.completed",
+                                "data", Map.of("object", existing)));
+                    }
+                    throw new ApiException(409, "Stripe has completed this payment. Refresh the order status.");
+                }
+                return resetFailedCheckoutAttempt(id, previousSession);
+            }
+            if (checkoutStatus.equals("expired"))
+                return resetExpiredCheckoutAttempt(id, previousSession);
+            throw new ApiException(502, "Stripe returned an unexpected checkout status. Contact the restaurant.");
+        }
+
+    private CheckoutAttempt resetFailedCheckoutAttempt(int id, String previousSession) {
+            synchronized (this) {
+                Order current = findOrder(id);
+                if (current == null || !previousSession.equals(current.paymentReference))
+                    throw new ApiException(409, "The checkout session changed. Please try again.");
+                if (!current.paymentStatus.equals("FAILED"))
+                    throw new ApiException(409, "This Stripe payment is still processing. Wait for confirmation before retrying.");
+                return resetCheckoutAttempt(current);
+            }
+        }
+
+    private CheckoutAttempt resetExpiredCheckoutAttempt(int id, String previousSession) {
+            synchronized (this) {
+                Order current = findOrder(id);
+                if (current == null || current.status.equals("CANCELLED") || current.paymentStatus.equals("PAID"))
+                    throw new ApiException(409, "This order can no longer be paid");
+                if (!previousSession.equals(current.paymentReference))
+                    throw new ApiException(409, "The checkout session changed. Please try again.");
+                return resetCheckoutAttempt(current);
+            }
+        }
+
+    private CheckoutAttempt resetCheckoutAttempt(Order order) {
+            order.paymentReference = "";
+            order.stripeCheckoutAttempt++;
+            order.updatedAt = System.currentTimeMillis();
+            save();
+            return new CheckoutAttempt(order.stripeCheckoutAttempt, "");
+        }
+
+    private record CheckoutAttempt(int attempt, String url) {}
 
     public synchronized Map<String, Object> confirmStripeWebhook(Map<String, Object> event) {
         String type = Json.s(event.get("type"));
@@ -1514,7 +1578,7 @@ public final class Store {
                 sales += net;
                 typeSales.merge(o.type, net, Double::sum);
                 if (o.type.equals("DINE_IN") && !o.table.isBlank()) {
-                    tableTurns.merge(o.table + ":" + new java.util.Date(o.createdAt).toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate(), 1, Integer::sum);
+                    tableTurns.merge(o.table + ":" + new Date(o.createdAt).toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate(), 1, Integer::sum);
                 }
             }
             if (o.status.equals("CANCELLED")) cancelled++;
@@ -1539,8 +1603,8 @@ public final class Store {
         r.put("parcelSales", r2(typeSales.getOrDefault("PARCEL", 0d)));
         r.put("dineInSales", r2(typeSales.getOrDefault("DINE_IN", 0d)));
         r.put("tableTurnover", tableTurns.values().stream().mapToInt(Integer::intValue).sum());
-        int peakHour = peakHours.entrySet().stream().max(java.util.Map.Entry.comparingByValue()).map(java.util.Map.Entry::getKey).orElse(-1);
-        r.put("peakHour", peakHour < 0 ? "-" : String.format(java.util.Locale.ROOT, "%02d:00", peakHour));
+        int peakHour = peakHours.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(-1);
+        r.put("peakHour", peakHour < 0 ? "-" : String.format(Locale.ROOT, "%02d:00", peakHour));
         return r;
     }
 
@@ -1612,7 +1676,7 @@ public final class Store {
             t.put("status", o.paymentStatus);
             t.put("reference", o.paymentReference);
             t.put("refundedAmount", o.refundedAmount);
-            t.put("refundStatus", o.refundedAmount <= 0 ? "NONE" : (o.refundedAmount >= o.total ? "COMPLETED" : "PARTIALLY_REFUNDED"));
+            t.put("refundStatus", o.refundedAmount <= 0 ? "NONE" : o.refundedAmount >= o.total ? "COMPLETED" : "PARTIALLY_REFUNDED");
             result.add(t);
         }
         return result;
@@ -1894,7 +1958,8 @@ public final class Store {
     // ===================== saving / loading =====================
     private synchronized void save() {
         try {
-            Files.createDirectories(file.getParent());
+            Path parent = file.getParent();
+            if (parent != null) Files.createDirectories(parent);
             Map<String, Object> root = new LinkedHashMap<>();
             root.put("restaurantName", restaurantName);
             root.put("tables", tables);
@@ -2038,7 +2103,7 @@ public final class Store {
         try {
             return "data:image/png;base64," + Base64.getEncoder().encodeToString(Files.readAllBytes(image));
         } catch (IOException e) {
-            System.err.println("Could not load default pizza menu pamphlet from " + image + ": " + e.getMessage());
+            LOGGER.log(Level.WARNING, "Could not load default pizza menu pamphlet from " + image, e);
             return "";
         }
     }

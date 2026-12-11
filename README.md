@@ -1,6 +1,6 @@
 # TableTurn - Restaurant Website (Java)
 
-[![TableTurn Java CI](https://github.com/<USER>/<REPO>/actions/workflows/build.yml/badge.svg)](https://github.com/<USER>/<REPO>/actions/workflows/build.yml)
+[![TableTurn Java CI](../../actions/workflows/build.yml/badge.svg)](../../actions/workflows/build.yml)
 
 Pure Java (JDK 17 or newer). Koi Maven / Spring / database install nahi karni.
 Data automatically `data/tableturn.json` mein save hota hai.
@@ -13,6 +13,11 @@ Data automatically `data/tableturn.json` mein save hota hai.
    - Staff (Admin/Kitchen): http://localhost:8080/staff.html
 4. Phone se test: phone aur PC same WiFi par hon, server window mein dikhaya gaya
    `http://192.168.x.x:8080/` kholein.
+
+## Java Swing staff dashboard
+- Build the executable JAR with `mvn clean verify`.
+- Start the Swing staff application with `java -jar target/tableturn-1.0.0.jar --swing`.
+- The default command `java -jar target/tableturn-1.0.0.jar` continues to start the web server.
 
 ## Logins aur accounts
 **Customer:** naya customer cart ke waqt "New customer" se account banata hai (naam + mobile + password); purana customer

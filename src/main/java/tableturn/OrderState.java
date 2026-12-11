@@ -2,11 +2,17 @@ package tableturn;
 
 /** Formal order-state transition rules for the kitchen workflow. */
 public enum OrderState {
+    /** Order has not yet been accepted. */
     PENDING,
+    /** Staff accepted the order. */
     ACCEPTED,
+    /** Kitchen is preparing the order. */
     PREPARING,
+    /** Order is ready for service or pickup. */
     READY,
+    /** Order was served or picked up. */
     COMPLETED,
+    /** Order was cancelled before acceptance. */
     CANCELLED;
 
     /**

@@ -34,25 +34,9 @@ final class StripeGateway {
         fields.put("line_items[0][price_data][unit_amount]", String.valueOf(amountMinor));
         fields.put("line_items[0][price_data][product_data][name]", "Restaurant order #" + orderId);
         fields.put("line_items[0][quantity]", "1");
-        StringBuilder form = new StringBuilder();
-        for (Map.Entry<String, String> field : fields.entrySet()) {
-            if (form.length() > 0) form.append('&');
-            form.append(encode(field.getKey())).append('=').append(encode(field.getValue()));
-        }
-        HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.stripe.com/v1/checkout/sessions"))
-            .timeout(Duration.ofSeconds(20))
-            .header("Authorization", "Bearer " + secretKey)
-            .header("Content-Type", "application/x-www-form-urlencoded")
-            .header("Idempotency-Key", "tableturn-" + restaurant + "-" + orderId + "-" + attempt)
-            .POST(HttpRequest.BodyPublishers.ofString(form.toString()))
-            .build();
-        HttpResponse<String> response = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
-        Map<String, Object> result = object(Json.parse(response.body()));
-        if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            Object error = result.get("error");
-            String message = error instanceof Map ? Json.s(object(error).get("message")) : "";
-            throw new ApiException(502, message.isEmpty() ? "Stripe could not start checkout" : message);
-        }
+        Map<String, Object> result = send("https://api.stripe.com/v1/checkout/sessions",
+                secretKey, "tableturn-" + restaurant + "-" + orderId + "-" + attempt,
+                fields, "Stripe could not start checkout");
         if (Json.s(result.get("id")).isEmpty() || Json.s(result.get("url")).isEmpty())
             throw new ApiException(502, "Stripe returned an invalid checkout session");
         return result;
@@ -84,25 +68,9 @@ final class StripeGateway {
         fields.put("amount", String.valueOf(amountMinor));
         fields.put("metadata[tableturn_order_id]", orderId);
         fields.put("metadata[tableturn_refund_id]", refundId);
-        StringBuilder form = new StringBuilder();
-        for (Map.Entry<String, String> field : fields.entrySet()) {
-            if (form.length() > 0) form.append('&');
-            form.append(encode(field.getKey())).append('=').append(encode(field.getValue()));
-        }
-        HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.stripe.com/v1/refunds"))
-            .timeout(Duration.ofSeconds(20))
-            .header("Authorization", "Bearer " + secretKey)
-            .header("Content-Type", "application/x-www-form-urlencoded")
-            .header("Idempotency-Key", "tableturn-refund-" + refundId)
-            .POST(HttpRequest.BodyPublishers.ofString(form.toString()))
-            .build();
-        HttpResponse<String> response = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
-        Map<String, Object> result = object(Json.parse(response.body()));
-        if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            Object error = result.get("error");
-            String message = error instanceof Map ? Json.s(object(error).get("message")) : "";
-            throw new ApiException(502, message.isEmpty() ? "Stripe could not start the refund" : message);
-        }
+        Map<String, Object> result = send("https://api.stripe.com/v1/refunds",
+                secretKey, "tableturn-refund-" + refundId, fields,
+                "Stripe could not start the refund");
         if (Json.s(result.get("id")).isEmpty())
             throw new ApiException(502, "Stripe returned an invalid refund");
         return result;
@@ -147,6 +115,31 @@ final class StripeGateway {
 
     private static String encode(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
+    }
+
+    private static Map<String, Object> send(String url, String secretKey, String idempotencyKey,
+            Map<String, String> fields, String fallbackMessage)
+            throws IOException, InterruptedException {
+        StringBuilder form = new StringBuilder();
+        for (Map.Entry<String, String> field : fields.entrySet()) {
+            if (form.length() > 0) form.append('&');
+            form.append(encode(field.getKey())).append('=').append(encode(field.getValue()));
+        }
+        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+            .timeout(Duration.ofSeconds(20))
+            .header("Authorization", "Bearer " + secretKey)
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .header("Idempotency-Key", idempotencyKey)
+            .POST(HttpRequest.BodyPublishers.ofString(form.toString()))
+            .build();
+        HttpResponse<String> response = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+        Map<String, Object> result = object(Json.parse(response.body()));
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            Object error = result.get("error");
+            String message = error instanceof Map ? Json.s(object(error).get("message")) : "";
+            throw new ApiException(502, message.isEmpty() ? fallbackMessage : message);
+        }
+        return result;
     }
 
     @SuppressWarnings("unchecked")

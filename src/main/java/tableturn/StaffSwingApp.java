@@ -2,25 +2,36 @@ package tableturn;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.util.List;
 
 /** Small Java Swing staff dashboard that delegates business operations to Store. */
 public final class StaffSwingApp extends JFrame {
     private final DefaultListModel<String> orderModel = new DefaultListModel<>();
     private final JList<String> orderList = new JList<>(orderModel);
-    private final Store store = Store.I;
+    private final StaffSwingController controller = new StaffSwingController(Store.I);
+    private final ChangeObserver changeObserver =
+            revision -> SwingUtilities.invokeLater(this::refreshOrders);
     private Store.Session session;
 
     /** Creates and displays the TableTurn Java Swing staff screen. */
     public StaffSwingApp() {
         super("TableTurn - Java Swing Staff Dashboard");
-        setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
         setSize(760, 480);
         setLocationRelativeTo(null);
         setLayout(new BorderLayout(8, 8));
         add(createToolbar(), BorderLayout.NORTH);
         add(new JScrollPane(orderList), BorderLayout.CENTER);
         add(createActions(), BorderLayout.SOUTH);
+        controller.addChangeObserver(changeObserver);
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosed(WindowEvent event) {
+                controller.removeChangeObserver(changeObserver);
+            }
+        });
         refreshOrders();
     }
 
@@ -54,9 +65,7 @@ public final class StaffSwingApp extends JFrame {
 
     private void login(String username, String password) {
         try {
-            var result = store.login(username.trim(), password, "127.0.0.1");
-            String token = String.valueOf(result.get("token"));
-            session = store.session(token);
+            session = controller.login(username.trim(), password);
             JOptionPane.showMessageDialog(this, "Login successful");
             refreshOrders();
         } catch (ApiException e) {
@@ -70,7 +79,7 @@ public final class StaffSwingApp extends JFrame {
             orderModel.addElement("Login required");
             return;
         }
-        List<Object> orders = store.staffOrders();
+        List<Object> orders = controller.staffOrders();
         for (Object object : orders) {
             if (object instanceof java.util.Map) {
                 java.util.Map<?, ?> order = (java.util.Map<?, ?>) object;
@@ -95,7 +104,7 @@ public final class StaffSwingApp extends JFrame {
         if (hash < 1 || !selected.startsWith("#")) return;
         int id = Integer.parseInt(selected.substring(1, hash));
         try {
-            store.setStatus(id, nextStatus, session.role());
+            controller.setStatus(id, nextStatus, session.role());
             refreshOrders();
         } catch (ApiException e) {
             JOptionPane.showMessageDialog(this, e.getMessage(), "Status update failed",
@@ -103,7 +112,11 @@ public final class StaffSwingApp extends JFrame {
         }
     }
 
-    /** Starts the Swing staff dashboard. */
+    /**
+     * Starts the Swing staff dashboard.
+     *
+     * @param args unused command-line arguments
+     */
     public static void main(String[] args) {
         Store.I.load();
         SwingUtilities.invokeLater(() -> new StaffSwingApp().setVisible(true));

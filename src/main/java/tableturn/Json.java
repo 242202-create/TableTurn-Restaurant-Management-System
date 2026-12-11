@@ -6,6 +6,13 @@ import java.util.*;
 public final class Json {
     private Json() {}
 
+    /**
+     * Parses one complete JSON value.
+     *
+     * @param s JSON text
+     * @return parsed Java value
+     * @throws IllegalArgumentException when the text is malformed or has trailing data
+     */
     public static Object parse(String s) {
         P p = new P(s);
         Object v = p.value();
@@ -15,9 +22,20 @@ public final class Json {
     }
 
     // ---------- helpers to read values safely ----------
+    /**
+     * Converts a value to text, using an empty string for {@code null}.
+     *
+     * @param o value to convert
+     * @return text representation
+     */
     public static String s(Object o) { return o == null ? "" : o.toString(); }
 
-    /** Number or NaN when the value is not a valid finite number. */
+    /**
+     * Converts a value to a finite number or returns NaN when conversion fails.
+     *
+     * @param o value to convert
+     * @return parsed finite number, or NaN if invalid
+     */
     public static double n(Object o) {
         double d;
         if (o instanceof Number) d = ((Number) o).doubleValue();
@@ -27,8 +45,20 @@ public final class Json {
         return Double.isFinite(d) ? d : Double.NaN;
     }
 
+    /**
+     * Converts a number to a finite value, using zero for invalid input.
+     *
+     * @param o value to convert
+     * @return finite number or zero
+     */
     public static double n0(Object o) { double d = n(o); return Double.isNaN(d) ? 0 : d; }
 
+    /**
+     * Converts booleans and textual "true" values to a boolean.
+     *
+     * @param o value to convert
+     * @return true only when the value is boolean true or textual "true"
+     */
     public static boolean b(Object o) {
         return o instanceof Boolean ? (Boolean) o : "true".equalsIgnoreCase(s(o));
     }
@@ -110,6 +140,12 @@ public final class Json {
     }
 
     // ---------- writer ----------
+    /**
+     * Encodes supported Java values as JSON.
+     *
+     * @param o value to encode
+     * @return JSON text
+     */
     public static String stringify(Object o) {
         StringBuilder b = new StringBuilder();
         w(o, b);
