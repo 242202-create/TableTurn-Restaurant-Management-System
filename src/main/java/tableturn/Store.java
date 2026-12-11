@@ -1,7 +1,6 @@
 package tableturn;
 
 import java.io.IOException;
-import java.math.BigDecimal;
 import java.nio.file.*;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -20,11 +19,11 @@ public final class Store {
     private static final int MAX_SESSIONS = 2_000;
     private static final int MAX_AUDIT_LOGS = 5_000;
     private static final int MAX_STAFF_ORDERS = 300;
-    private static final int MAX_CUSTOMER_ORDERS = 50;
+    static final int MAX_CUSTOMER_ORDERS = 50;
     private static final int MAX_TABLES = 100;
     private static final int MAX_PREPARATION_MINUTES = 180;
     private static final int MAX_ETA_MINUTES = 240;
-    private static final long ONE_DAY_MILLIS = 86_400_000L;
+    static final long ONE_DAY_MILLIS = 86_400_000L;
 
     private static final Logger LOGGER = Logger.getLogger(Store.class.getName());
     /** true when running on a hosting service (hosting services always set PORT). */
@@ -64,6 +63,12 @@ public final class Store {
     private final Map<String, String> environmentMerchantSettings = new LinkedHashMap<>();
     private final Map<String, Object> externalPaymentLocks = new HashMap<>();
     private final AutoSaveService autoSaveService = new AutoSaveService(this::save);
+    private final FeedbackChatService feedbackChatService = new FeedbackChatService(this);
+    private final ReportingService reportingService = new ReportingService(this);
+    private final MenuService menuService = new MenuService(this);
+    private final PaymentConfigurationService paymentConfigurationService =
+            new PaymentConfigurationService(this);
+    private final CustomerService customerService = new CustomerService(this);
     private long changeRevision;
     private final Set<ChangeObserver> changeObservers = Collections.newSetFromMap(new IdentityHashMap<>());
 
@@ -113,6 +118,138 @@ public final class Store {
     private static String env(String k, String def) {
         String v = System.getenv(k);
         return v == null || v.isBlank() ? def : v;
+    }
+
+    List<Map<String, Object>> feedbackRecords() {
+        return feedback;
+    }
+
+    List<Map<String, Object>> conversationRecords() {
+        return conversations;
+    }
+
+    List<Map<String, Object>> refundRecords() {
+        return refunds;
+    }
+
+    List<Order> orderRecords() {
+        return orders;
+    }
+
+    Map<String, Boolean> paymentMethodRecords() {
+        return paymentMethods;
+    }
+
+    List<MenuItem> menuRecords() {
+        return menu;
+    }
+
+    List<Customer> customerRecords() {
+        return customers;
+    }
+
+    int nextMenuIdForService() {
+        return nextMenuId++;
+    }
+
+    int nextCustomerIdForService() {
+        return nextCustomerId++;
+    }
+
+    String logoForService() {
+        return logo;
+    }
+
+    String pamphletForService() {
+        return pamphlet;
+    }
+
+    Map<String, String> merchantSettingsForService() {
+        return merchantSettings;
+    }
+
+    String merchantValueForService(String key) {
+        return merchantValue(key);
+    }
+
+    boolean isDefaultForService() {
+        return isDefault;
+    }
+
+    void guardForService(String key) {
+        guard(key);
+    }
+
+    void failForService(String key, int max, long windowMs, long lockMs) {
+        fail(key, max, windowMs, lockMs);
+    }
+
+    void clearFailsForService(String key) {
+        clearFails(key);
+    }
+
+    byte[] randomBytesForService(int length) {
+        return randomBytes(length);
+    }
+
+    String randomTextForService(int length) {
+        return randomText(length);
+    }
+
+    String hexForService(byte[] bytes) {
+        return hex(bytes);
+    }
+
+    String newSessionForService(String user, String role, long lifetimeMs) {
+        return newSession(user, role, lifetimeMs);
+    }
+
+    void invalidateCustomerSessionsForService(int id) {
+        sessions.values().removeIf(session ->
+                session.role().equals("CUSTOMER")
+                        && session.user().equals(String.valueOf(id)));
+    }
+
+    Map<String, Object> requestRefundForService(
+            int orderId, double amount, String reason, String actor) {
+        return requestRefund(orderId, amount, reason, actor);
+    }
+
+    String restaurantNameForService() {
+        return restaurantName;
+    }
+
+    Customer customerForService(int id) {
+        return findCustomer(id);
+    }
+
+    Order findOrderForService(int id) {
+        return findOrder(id);
+    }
+
+    MenuItem findMenuForService(int id) {
+        return findMenu(id);
+    }
+
+    String cleanForService(Object value, int maxLength) {
+        return clean(value, maxLength);
+    }
+
+    void auditForService(String actor, String action, String target,
+            Map<String, Object> details) {
+        audit(actor, action, target, details);
+    }
+
+    void persistForService() {
+        save();
+    }
+
+    long parseDateForService(String value, boolean endOfDay) {
+        return parseDate(value, endOfDay);
+    }
+
+    double roundForService(double value) {
+        return r2(value);
     }
 
     private void applyMerchantEnvironment() {
@@ -399,8 +536,6 @@ public final class Store {
     }
 
     // ===================== customer accounts =====================
-    private static final long CUSTOMER_SESSION_MS = 30L * 24 * 3600_000;
-
     /** 03001234567, +92 300 1234567, 923001234567 all become 03001234567. */
     /**
      * Normalizes a phone number into the account lookup format.
@@ -412,21 +547,9 @@ public final class Store {
         return AccountSecurity.normalizePhone(raw);
     }
 
-    private Customer findCustomerByPhone(String phone) {
-        for (Customer c : customers) if (c.phone.equals(phone)) return c;
-        return null;
-    }
-
     private Customer findCustomer(int id) {
         for (Customer c : customers) if (c.id == id) return c;
         return null;
-    }
-
-    private Map<String, Object> customerSession(Customer c) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("token", newSession(String.valueOf(c.id), "CUSTOMER", CUSTOMER_SESSION_MS));
-        m.put("customer", c.toMap());
-        return m;
     }
 
     /** New user: create an account and log in immediately. */
@@ -438,36 +561,7 @@ public final class Store {
      * @return customer session token and safe customer details
      */
     public Map<String, Object> signup(Map<String, Object> in, String ip) {
-        String name = clean(in.get("name"), 40);
-        String pass = Json.s(in.get("password"));
-        if (name.length() < 2) throw new ApiException(400, "Please enter your name");
-        String phone = AccountSecurity.normalizePhone(Json.s(in.get("phone")));
-        AccountSecurity.validatePassword(pass);
-
-        synchronized (this) {
-            guard("signup-ip:" + ip);
-            if (findCustomerByPhone(phone) != null)
-                throw new ApiException(409, "This mobile number already has an account. Please login.");
-            fail("signup-ip:" + ip, 10, 3600_000L, 3600_000L); // max 10 new accounts per hour from one IP
-        }
-        byte[] salt = new byte[16];
-        rnd.nextBytes(salt);
-        String h = AccountSecurity.hashPassword(pass, salt); // slow on purpose, done outside the lock
-
-        synchronized (this) {
-            if (findCustomerByPhone(phone) != null)
-                throw new ApiException(409, "This mobile number already has an account. Please login.");
-            Customer c = new Customer();
-            c.id = nextCustomerId++;
-            c.name = name;
-            c.phone = phone;
-            c.salt = hex(salt);
-            c.hash = h;
-            c.createdAt = System.currentTimeMillis();
-            customers.add(c);
-            save();
-            return customerSession(c);
-        }
+        return customerService.signup(in, ip);
     }
 
     /** Existing user: login directly with mobile number + password. */
@@ -480,27 +574,7 @@ public final class Store {
      * @return customer session token and safe customer details
      */
     public Map<String, Object> customerLogin(String phoneRaw, String pass, String ip) {
-        String phone;
-        try { phone = AccountSecurity.normalizePhone(phoneRaw); } catch (ApiException e) { throw new ApiException(401, "Wrong mobile number or password"); }
-        String k1 = "cust-ip:" + ip + ":" + phone, k2 = "cust-phone:" + phone;
-        Customer c;
-        synchronized (this) {
-            guard(k1); guard(k2);
-            c = findCustomerByPhone(phone);
-        }
-        // always do the slow hash so that timing does not reveal whether the number is registered
-        byte[] salt = c != null ? AccountSecurity.decodeHex(c.salt) : new byte[16];
-        String h = AccountSecurity.hashPassword(pass, salt);
-        synchronized (this) {
-            boolean ok = c != null && MessageDigest.isEqual(h.getBytes(StandardCharsets.UTF_8), c.hash.getBytes(StandardCharsets.UTF_8));
-            if (!ok) {
-                fail(k1, 5, 15 * 60_000L, 5 * 60_000L);
-                fail(k2, 25, 15 * 60_000L, 5 * 60_000L);
-                throw new ApiException(401, "Wrong mobile number or password");
-            }
-            clearFails(k1);
-            return customerSession(c);
-        }
+        return customerService.login(phoneRaw, pass, ip);
     }
 
     /**
@@ -510,11 +584,7 @@ public final class Store {
      * @return customer profile
      */
     public synchronized Map<String, Object> customerMe(Session se) {
-        Customer c = findCustomer(Integer.parseInt(se.user()));
-        if (c == null) throw new ApiException(401, "Account not found, please login again");
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("customer", c.toMap());
-        return m;
+        return customerService.customerMe(se);
     }
 
     /**
@@ -526,28 +596,7 @@ public final class Store {
      * @return operation result
      */
     public Map<String, Object> changePassword(Session se, String oldPass, String newPass) {
-        AccountSecurity.validatePassword(newPass);
-        Customer c;
-        synchronized (this) {
-            c = findCustomer(Integer.parseInt(se.user()));
-            if (c == null) throw new ApiException(401, "Account not found, please login again");
-            guard("chg:" + c.id);
-        }
-        String h = AccountSecurity.hashPassword(oldPass, AccountSecurity.decodeHex(c.salt));
-        byte[] salt = new byte[16];
-        rnd.nextBytes(salt);
-        String nh = AccountSecurity.hashPassword(newPass, salt);
-        synchronized (this) {
-            if (!MessageDigest.isEqual(h.getBytes(StandardCharsets.UTF_8), c.hash.getBytes(StandardCharsets.UTF_8))) {
-                fail("chg:" + c.id, 5, 15 * 60_000L, 5 * 60_000L);
-                throw new ApiException(400, "Old password is wrong");
-            }
-            clearFails("chg:" + c.id);
-            c.salt = hex(salt);
-            c.hash = nh;
-            save();
-            return Map.of("ok", true);
-        }
+        return customerService.changePassword(se, oldPass, newPass);
     }
 
     /**
@@ -557,11 +606,7 @@ public final class Store {
      * @return newest customer orders
      */
     public synchronized List<Object> customerOrders(Session se) {
-        int cid = Integer.parseInt(se.user());
-        List<Object> l = new ArrayList<>();
-        for (int i = orders.size() - 1; i >= 0 && l.size() < MAX_CUSTOMER_ORDERS; i--)
-            if (orders.get(i).customerId == cid) l.add(orders.get(i).toMap());
-        return l;
+        return customerService.customerOrders(se);
     }
 
     /**
@@ -572,11 +617,7 @@ public final class Store {
      * @return refund request
      */
     public synchronized Map<String, Object> customerRefundRequest(Map<String, Object> in, Session se) {
-        int orderId = (int) Json.n0(in.get("orderId"));
-        Order order = findOrder(orderId);
-        if (order == null || order.customerId != Integer.parseInt(se.user()))
-            throw new ApiException(404, "Order not found");
-        return requestRefund(orderId, Json.n0(in.get("amount")), Json.s(in.get("reason")), se.user());
+        return customerService.customerRefundRequest(in, se);
     }
 
     /**
@@ -586,23 +627,7 @@ public final class Store {
      * @return refund records
      */
     public synchronized List<Object> customerRefunds(Session se) {
-        int customerId = Integer.parseInt(se.user());
-        List<Object> result = new ArrayList<>();
-        for (Map<String, Object> refund : refunds) {
-            Order order = findOrder((int) Json.n0(refund.get("orderId")));
-            if (order != null && order.customerId == customerId) {
-                Map<String, Object> row = new LinkedHashMap<>(refund);
-                String status = Json.s(row.get("status"));
-                if (status.equals("REQUESTED")) row.put("status", "PENDING");
-                if (status.equals("COMPLETED")) row.put("status", "REFUNDED");
-                if (status.equals("PROCESSING") || status.equals("FAILED")) {
-                    row.put("processStatus", status);
-                    row.put("status", "APPROVED");
-                }
-                result.add(row);
-            }
-        }
-        return result;
+        return customerService.customerRefunds(se);
     }
 
     /**
@@ -612,43 +637,7 @@ public final class Store {
      * @return notifications
      */
     public synchronized List<Object> customerNotifications(Session se) {
-        int customerId = Integer.parseInt(se.user());
-        List<Object> result = new ArrayList<>();
-        for (Map<String, Object> refund : refunds) {
-            Order order = findOrder((int) Json.n0(refund.get("orderId")));
-            if (order == null || order.customerId != customerId) continue;
-            String status = Json.s(refund.get("status"));
-            if (List.of("APPROVED", "REJECTED", "REFUNDED", "COMPLETED", "PROCESSING", "FAILED").contains(status)) {
-                Map<String, Object> n = new LinkedHashMap<>();
-                n.put("type", "REFUND"); n.put("id", refund.get("id")); n.put("orderId", order.id);
-                n.put("status", status.equals("COMPLETED") ? "REFUNDED" : (status.equals("PROCESSING") || status.equals("FAILED")) ? "APPROVED" : status);
-                n.put("reason", refund.getOrDefault("decisionReason", ""));
-                n.put("createdAt", refund.getOrDefault("updatedAt", refund.get("createdAt")));
-                result.add(n);
-            }
-        }
-        for (Map<String, Object> row : feedback) {
-            if (Json.n0(row.get("customerId")) == customerId && !Json.s(row.get("reply")).isEmpty()) {
-                Map<String, Object> n = new LinkedHashMap<>();
-                n.put("type", "FEEDBACK_REPLY"); n.put("id", row.get("id")); n.put("orderId", row.get("orderId"));
-                n.put("reply", row.get("reply")); n.put("createdAt", row.getOrDefault("repliedAt", row.get("createdAt")));
-                result.add(n);
-            }
-        }
-        for (Map<String, Object> conversation : conversations) {
-            if (Json.n0(conversation.get("customerId")) != customerId) continue;
-            @SuppressWarnings("unchecked")
-            List<Map<String, Object>> messages = (List<Map<String, Object>>) conversation.get("messages");
-            if (messages == null || messages.isEmpty()) continue;
-            Map<String, Object> last = messages.get(messages.size() - 1);
-            if (!"CUSTOMER".equals(Json.s(last.get("role")))) {
-                Map<String, Object> n = new LinkedHashMap<>();
-                n.put("type", "CHAT"); n.put("id", conversation.get("id"));
-                n.put("createdAt", last.get("createdAt")); n.put("message", last.get("text"));
-                result.add(n);
-            }
-        }
-        return result;
+        return feedbackChatService.customerNotifications(se);
     }
 
     /**
@@ -659,55 +648,7 @@ public final class Store {
      * @return saved feedback
      */
     public synchronized Map<String, Object> submitFeedback(Map<String, Object> in, Session se) {
-        int orderId = (int) Json.n0(in.get("orderId"));
-        Order order = findOrder(orderId);
-        if (order == null || order.customerId != Integer.parseInt(se.user()))
-            throw new ApiException(404, "Order not found");
-        if (!List.of("COMPLETED", "READY", "SERVED").contains(order.status))
-            throw new ApiException(400, "Feedback is available after the order is ready");
-        String type = Json.s(in.get("type")).toUpperCase(Locale.ROOT);
-        if (!List.of("FOOD", "SERVICE", "STAFF").contains(type))
-            throw new ApiException(400, "Feedback type must be FOOD, SERVICE or STAFF");
-        int itemId = (int) Json.n0(in.get("itemId"));
-        String itemName = "";
-        if (type.equals("FOOD")) {
-            for (OrderItem item : order.items) if (item.itemId == itemId) { itemName = item.name; break; }
-            if (itemName.isEmpty()) throw new ApiException(400, "You can only review food items from this order");
-        }
-        String department = clean(in.get("department"), 40).toUpperCase(Locale.ROOT);
-        if (type.equals("STAFF") && !List.of("OWNER / MANAGEMENT", "ADMIN / CUSTOMER SUPPORT", "RESTAURANT STAFF",
-                "KITCHEN STAFF / CHEF", "WAITER / SERVING STAFF", "DELIVERY STAFF", "CASHIER / BILLING STAFF").contains(department))
-            throw new ApiException(400, "Select a valid staff or department");
-        for (Map<String, Object> existing : feedback)
-            if (Json.n0(existing.get("customerId")) == order.customerId && Json.n0(existing.get("orderId")) == orderId
-                    && Json.s(existing.get("type")).equals(type)
-                    && (!type.equals("FOOD") || Json.n0(existing.get("itemId")) == itemId)
-                    && (!type.equals("STAFF") || Json.s(existing.get("department")).equals(department)
-                        && Json.s(existing.get("target")).equals(clean(in.get("target"), 60))))
-                throw new ApiException(409, "You have already submitted this feedback for the order");
-        int overall = (int) Json.n0(in.get("rating"));
-        if (overall < 1 || overall > 5) throw new ApiException(400, "Rating must be between 1 and 5");
-        Map<String, Object> row = new LinkedHashMap<>();
-        row.put("id", "FB-" + (feedback.size() + 1)); row.put("customerId", order.customerId);
-        row.put("customerName", order.customerName); row.put("restaurant", restaurantName);
-        row.put("orderId", order.id); row.put("type", type); row.put("itemId", itemId);
-        row.put("itemName", itemName); row.put("department", department);
-        row.put("target", clean(in.get("target"), 60)); row.put("rating", overall);
-        for (String field : List.of("quality", "taste", "quantity", "presentation", "price")) {
-            if (type.equals("FOOD")) {
-                int rating = (int) Json.n0(in.get(field));
-                if (rating < 1 || rating > 5) throw new ApiException(400, field + " rating must be between 1 and 5");
-                row.put(field, rating);
-            }
-        }
-        String review = clean(in.get("review"), 1000);
-        if (review.isEmpty()) throw new ApiException(400, "Please enter your review");
-        row.put("review", review); row.put("reply", ""); row.put("status", "OPEN");
-        row.put("createdAt", System.currentTimeMillis());
-        feedback.add(row);
-        audit(se.user(), "FEEDBACK_SUBMITTED", row.get("id").toString(), Map.of("orderId", orderId, "type", type));
-        save();
-        return row;
+        return feedbackChatService.submitFeedback(in, se);
     }
 
     /**
@@ -717,12 +658,7 @@ public final class Store {
      * @return feedback records
      */
     public synchronized List<Object> feedbackList(Session se) {
-        List<Object> result = new ArrayList<>();
-        for (int i = feedback.size() - 1; i >= 0; i--) {
-            Map<String, Object> row = feedback.get(i);
-            if (staffCanSeeFeedback(se, row)) result.add(new LinkedHashMap<>(row));
-        }
-        return result;
+        return feedbackChatService.feedbackList(se);
     }
 
     /**
@@ -732,26 +668,7 @@ public final class Store {
      * @return feedback records
      */
     public synchronized List<Object> customerFeedback(Session se) {
-        int customerId = Integer.parseInt(se.user());
-        List<Object> result = new ArrayList<>();
-        for (Map<String, Object> row : feedback)
-            if (Json.n0(row.get("customerId")) == customerId) result.add(new LinkedHashMap<>(row));
-        return result;
-    }
-
-    private boolean staffCanSeeFeedback(Session se, Map<String, Object> row) {
-        String role = se.role();
-        if (role.equals("OWNER") || role.equals("ADMIN") || role.equals("MANAGER")) return true;
-        String department = Json.s(row.get("department"));
-        if (role.equals("KITCHEN")) return Json.s(row.get("type")).equals("FOOD")
-                || department.equals("KITCHEN STAFF / CHEF");
-        if (role.equals("SUPPORT")) return department.equals("ADMIN / CUSTOMER SUPPORT");
-        if (role.equals("STAFF")) return department.equals("RESTAURANT STAFF");
-        if (role.equals("WAITER")) return department.equals("WAITER / SERVING STAFF")
-                || department.equals("RESTAURANT STAFF");
-        if (role.equals("DELIVERY")) return department.equals("DELIVERY STAFF");
-        if (role.equals("CASHIER")) return department.equals("CASHIER / BILLING STAFF");
-        return false;
+        return feedbackChatService.customerFeedback(se);
     }
 
     /**
@@ -763,15 +680,7 @@ public final class Store {
      * @return updated feedback
      */
     public synchronized Map<String, Object> replyFeedback(String id, String reply, Session se) {
-        String text = clean(reply, 1000);
-        if (text.isEmpty()) throw new ApiException(400, "Reply is required");
-        for (Map<String, Object> row : feedback) if (id.equals(Json.s(row.get("id")))) {
-            if (!staffCanSeeFeedback(se, row)) throw new ApiException(403, "You cannot access this feedback");
-            row.put("reply", text); row.put("repliedBy", se.user()); row.put("repliedAt", System.currentTimeMillis());
-            save();
-            return row;
-        }
-        throw new ApiException(404, "Feedback not found");
+        return feedbackChatService.replyFeedback(id, reply, se);
     }
 
     /**
@@ -783,17 +692,7 @@ public final class Store {
      * @return updated feedback
      */
     public synchronized Map<String, Object> updateFeedbackStatus(String id, String status, Session se) {
-        String next = status.toUpperCase(Locale.ROOT);
-        if (!List.of("OPEN", "IN_REVIEW", "RESOLVED").contains(next))
-            throw new ApiException(400, "Feedback status must be OPEN, IN_REVIEW or RESOLVED");
-        for (Map<String, Object> row : feedback) if (id.equals(Json.s(row.get("id")))) {
-            if (!staffCanSeeFeedback(se, row)) throw new ApiException(403, "You cannot access this feedback");
-            row.put("status", next); row.put("actionBy", se.user()); row.put("actionAt", System.currentTimeMillis());
-            audit(se.user(), "FEEDBACK_" + next, id, Map.of("orderId", row.get("orderId")));
-            save();
-            return row;
-        }
-        throw new ApiException(404, "Feedback not found");
+        return feedbackChatService.updateFeedbackStatus(id, status, se);
     }
 
     /**
@@ -803,12 +702,7 @@ public final class Store {
      * @return conversations
      */
     public synchronized List<Object> listChats(Session se) {
-        List<Object> result = new ArrayList<>();
-        for (int i = conversations.size() - 1; i >= 0; i--) {
-            Map<String, Object> conversation = conversations.get(i);
-            if (canAccessChat(conversation, se)) result.add(new LinkedHashMap<>(conversation));
-        }
-        return result;
+        return feedbackChatService.listChats(se);
     }
 
     /**
@@ -823,73 +717,14 @@ public final class Store {
      */
     public synchronized Map<String, Object> postChatMessage(String conversationId, String message,
             String department, int orderId, Session se) {
-        String text = clean(message, 2000);
-        if (text.isEmpty()) throw new ApiException(400, "Message cannot be empty");
-        Map<String, Object> conversation = null;
-        if (!conversationId.isEmpty()) {
-            for (Map<String, Object> candidate : conversations)
-                if (conversationId.equals(Json.s(candidate.get("id")))) { conversation = candidate; break; }
-        } else if (se.role().equals("CUSTOMER")) {
-            conversation = new LinkedHashMap<>();
-            conversation.put("id", "CH-" + (conversations.size() + 1));
-            conversation.put("customerId", Integer.parseInt(se.user()));
-            Customer customer = findCustomer(Integer.parseInt(se.user()));
-            conversation.put("customerName", customer == null ? "Customer" : customer.name);
-            conversation.put("restaurant", restaurantName);
-            if (orderId > 0) {
-                Order order = findOrder(orderId);
-                if (order == null || order.customerId != Integer.parseInt(se.user()))
-                    throw new ApiException(404, "Order not found");
-            }
-            String target = department.toUpperCase(Locale.ROOT);
-            if (!List.of("GENERAL", "FOOD", "REFUND", "PAYMENT", "DELIVERY", "SERVICE").contains(target))
-                throw new ApiException(400, "Select a valid conversation department");
-            conversation.put("orderId", orderId);
-            conversation.put("department", target.equals("REFUND") ? "PAYMENT" : target.equals("FOOD") ? "KITCHEN" : target);
-            conversation.put("messages", new ArrayList<Map<String, Object>>());
-            conversation.put("createdAt", System.currentTimeMillis());
-            conversations.add(conversation);
-        } else {
-            throw new ApiException(400, "Start a conversation from the customer account");
-        }
-        if (conversation == null) throw new ApiException(404, "Conversation not found");
-        if (!canAccessChat(conversation, se)) throw new ApiException(403, "You cannot access this conversation");
-        @SuppressWarnings("unchecked")
-        List<Map<String, Object>> messages = (List<Map<String, Object>>) conversation.get("messages");
-        Map<String, Object> row = new LinkedHashMap<>();
-        row.put("id", messages.size() + 1); row.put("sender", se.user());
-        row.put("role", se.role()); row.put("text", text); row.put("createdAt", System.currentTimeMillis());
-        messages.add(row);
-        conversation.put("updatedAt", row.get("createdAt"));
-        save();
-        return new LinkedHashMap<>(conversation);
-    }
-
-    private boolean canAccessChat(Map<String, Object> conversation, Session se) {
-        if (se.role().equals("CUSTOMER")) return Json.n0(conversation.get("customerId")) == Integer.parseInt(se.user());
-        String department = Json.s(conversation.get("department"));
-        if (se.role().equals("OWNER") || se.role().equals("ADMIN") || se.role().equals("MANAGER") || se.role().equals("SUPPORT")) return true;
-        if (se.role().equals("KITCHEN")) return department.equals("KITCHEN") || department.equals("FOOD");
-        if (se.role().equals("WAITER")) return department.equals("SERVICE") || department.equals("GENERAL");
-        if (se.role().equals("STAFF")) return department.equals("SERVICE") || department.equals("GENERAL");
-        if (se.role().equals("DELIVERY")) return department.equals("DELIVERY");
-        if (se.role().equals("CASHIER")) return department.equals("PAYMENT");
-        return false;
+        return feedbackChatService.postChatMessage(conversationId, message,
+                department, orderId, se);
     }
 
     // ----- admin: see customers and give a temporary password to someone who forgot theirs -----
     /** Returns customer account summaries without password credentials. */
     public synchronized List<Object> adminCustomers() {
-        List<Object> l = new ArrayList<>();
-        for (int i = customers.size() - 1; i >= 0; i--) {
-            Customer c = customers.get(i);
-            Map<String, Object> m = c.toMap();
-            int n = 0;
-            for (Order o : orders) if (o.customerId == c.id) n++;
-            m.put("orders", n);
-            l.add(m);
-        }
-        return l;
+        return customerService.adminCustomers();
     }
 
     /**
@@ -899,23 +734,7 @@ public final class Store {
      * @return customer details and temporary password
      */
     public Map<String, Object> resetCustomerPassword(int id) {
-        String temp = randomText(8);
-        byte[] salt = new byte[16];
-        rnd.nextBytes(salt);
-        String h = AccountSecurity.hashPassword(temp, salt);
-        synchronized (this) {
-            Customer c = findCustomer(id);
-            if (c == null) throw new ApiException(404, "Customer not found");
-            c.salt = hex(salt);
-            c.hash = h;
-            sessions.values().removeIf(x -> x.role().equals("CUSTOMER") && x.user().equals(String.valueOf(id)));
-            save();
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("name", c.name);
-            m.put("phone", c.phone);
-            m.put("password", temp);
-            return m;
-        }
+        return customerService.resetCustomerPassword(id);
     }
 
     // ===================== table QR keys (dine-in only from the table QR) =====================
@@ -1176,8 +995,8 @@ public final class Store {
         if (in.containsKey("kitchenPhone")) kitchenPhone = clean(in.get("kitchenPhone"), 30);
         if (in.containsKey("servicePhone")) servicePhone = clean(in.get("servicePhone"), 30);
         if (in.containsKey("currency")) { String c = clean(in.get("currency"), 5); currency = c.isEmpty() ? "Rs" : c; }
-        if (in.containsKey("logo")) logo = checkImage(Json.s(in.get("logo")), 700_000);
-        if (in.containsKey("pamphlet")) pamphlet = checkImage(Json.s(in.get("pamphlet")), 1_400_000);
+        if (in.containsKey("logo")) logo = MenuService.checkImage(Json.s(in.get("logo")), 700_000);
+        if (in.containsKey("pamphlet")) pamphlet = MenuService.checkImage(Json.s(in.get("pamphlet")), 1_400_000);
         if (in.containsKey("prepMinutes")) {
             double pm = Json.n(in.get("prepMinutes"));
             if (!(pm >= 1 && pm <= MAX_PREPARATION_MINUTES) || pm != Math.floor(pm))
@@ -1197,9 +1016,7 @@ public final class Store {
      * @return menu items
      */
     public synchronized List<Object> menuList() {
-        List<Object> l = new ArrayList<>();
-        for (MenuItem m : menu) l.add(m.toMap());
-        return l;
+        return menuService.menuList();
     }
 
     private List<Object> menuStorage() {
@@ -1209,22 +1026,6 @@ public final class Store {
     }
 
     /** Accepts "" (no image) or a small data:image/... URL. */
-    private static String checkImage(String v) { return checkImage(v, 700_000); }
-
-    private static String checkImage(String v, int maxLen) {
-        v = v.trim();
-        if (v.isEmpty()) return "";
-        if (!v.matches("(?s)data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+") || v.length() > maxLen)
-            throw new ApiException(400, "Image must be a small PNG, JPG or WEBP picture");
-        return v;
-    }
-
-    private static Object[] decodeImage(String img) {
-        if (img.isEmpty()) throw new ApiException(404, "No image");
-        int c = img.indexOf(','), sc = img.indexOf(';');
-        return new Object[]{img.substring(5, sc), Base64.getDecoder().decode(img.substring(c + 1))};
-    }
-
     /**
      * Returns a menu image.
      *
@@ -1232,22 +1033,20 @@ public final class Store {
      * @return MIME type and bytes
      */
     public synchronized Object[] menuImage(int id) {
-        MenuItem m = findMenu(id);
-        if (m == null) throw new ApiException(404, "No image");
-        return decodeImage(m.image);
+        return menuService.menuImage(id);
     }
 
     /** Returns the restaurant logo image.
      *
      * @return MIME type and bytes
      */
-    public synchronized Object[] logoImage() { return decodeImage(logo); }
+    public synchronized Object[] logoImage() { return menuService.logoImage(); }
 
     /** Returns the restaurant menu pamphlet image.
      *
      * @return MIME type and bytes
      */
-    public synchronized Object[] pamphletImage() { return decodeImage(pamphlet); }
+    public synchronized Object[] pamphletImage() { return menuService.pamphletImage(); }
 
     // ===================== estimated time =====================
     /** Normal preparation time + 2 minutes for every order that is still waiting or being cooked (max +40). */
@@ -1290,22 +1089,6 @@ public final class Store {
         return null;
     }
 
-    private void fillMenu(MenuItem m, Map<String, Object> in) {
-        String name = clean(in.get("name"), 60);
-        String cat = clean(in.get("category"), 30);
-        double price = Json.n(in.get("price"));
-        if (name.isEmpty()) throw new ApiException(400, "Item name is required");
-        if (!(price >= 0 && price <= 1_000_000)) throw new ApiException(400, "Enter a valid price");
-        m.name = name;
-        m.category = cat.isEmpty() ? "General" : cat;
-        m.price = r2(price);
-        m.description = clean(in.get("description"), 200);
-        String icon = clean(in.get("icon"), 8);
-        m.icon = icon.isEmpty() ? "🍽️" : icon;
-        m.available = !in.containsKey("available") || Json.b(in.get("available"));
-        if (in.containsKey("image")) m.image = checkImage(Json.s(in.get("image")));
-    }
-
     /**
      * Adds a validated menu item.
      *
@@ -1313,12 +1096,7 @@ public final class Store {
      * @return created menu item
      */
     public synchronized Map<String, Object> addMenu(Map<String, Object> in) {
-        MenuItem m = new MenuItem();
-        fillMenu(m, in);
-        m.id = nextMenuId++;
-        menu.add(m);
-        save();
-        return m.toMap();
+        return menuService.addMenu(in);
     }
 
     /**
@@ -1329,11 +1107,7 @@ public final class Store {
      * @return updated menu item
      */
     public synchronized Map<String, Object> updateMenu(int id, Map<String, Object> in) {
-        MenuItem m = findMenu(id);
-        if (m == null) throw new ApiException(404, "Menu item not found");
-        fillMenu(m, in);
-        save();
-        return m.toMap();
+        return menuService.updateMenu(id, in);
     }
 
     /** Kitchen/admin: mark an item available or sold out (price and name stay admin-only). */
@@ -1345,11 +1119,7 @@ public final class Store {
      * @return updated menu item
      */
     public synchronized Map<String, Object> setAvailability(int id, boolean available) {
-        MenuItem m = findMenu(id);
-        if (m == null) throw new ApiException(404, "Menu item not found");
-        m.available = available;
-        save();
-        return m.toMap();
+        return menuService.setAvailability(id, available);
     }
 
     /**
@@ -1358,10 +1128,7 @@ public final class Store {
      * @param id menu item identifier
      */
     public synchronized void deleteMenu(int id) {
-        MenuItem m = findMenu(id);
-        if (m == null) throw new ApiException(404, "Menu item not found");
-        menu.remove(m);
-        save();
+        menuService.deleteMenu(id);
     }
 
     // ===================== orders (features 2, 3, 4) =====================
@@ -1819,57 +1586,7 @@ public final class Store {
      * @return report values
      */
     public synchronized Map<String, Object> reports(Map<String, String> filters) {
-        int total = 0, completed = 0, cancelled = 0, pending = 0;
-        double sales = 0;
-        Map<String, Integer> categories = new LinkedHashMap<>();
-        Map<String, Integer> methods = new LinkedHashMap<>();
-        Map<String, Integer> topItems = new LinkedHashMap<>();
-        Map<Integer, Integer> peakHours = new LinkedHashMap<>();
-        Map<String, Double> typeSales = new LinkedHashMap<>();
-        Map<String, Integer> tableTurns = new LinkedHashMap<>();
-        int dine = 0, parcel = 0;
-        for (Order o : orders) {
-            String from = filters.getOrDefault("from", "");
-            String to = filters.getOrDefault("to", "");
-            String method = filters.getOrDefault("method", "");
-            if (!from.isEmpty() && o.createdAt < parseDate(from, false)) continue;
-            if (!to.isEmpty() && o.createdAt > parseDate(to, true)) continue;
-            if (!method.isEmpty() && !o.paymentMethod.equalsIgnoreCase(method)) continue;
-            total++;
-            if (o.status.equals("COMPLETED")) {
-                completed++;
-                double net = o.total - o.refundedAmount;
-                sales += net;
-                typeSales.merge(o.type, net, Double::sum);
-                if (o.type.equals("DINE_IN") && !o.table.isBlank()) {
-                    tableTurns.merge(o.table + ":" + new Date(o.createdAt).toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate(), 1, Integer::sum);
-                }
-            }
-            if (o.status.equals("CANCELLED")) cancelled++;
-            if (!o.status.equals("COMPLETED") && !o.status.equals("CANCELLED")) pending++;
-            if (o.type.equals("DINE_IN")) dine++; else parcel++;
-            methods.merge(o.paymentMethod.isEmpty() ? "CASH" : o.paymentMethod, 1, Integer::sum);
-            java.time.LocalDateTime created = java.time.Instant.ofEpochMilli(o.createdAt).atZone(java.time.ZoneId.systemDefault()).toLocalDateTime();
-            peakHours.merge(created.getHour(), 1, Integer::sum);
-            for (OrderItem i : o.items) {
-                MenuItem mi = findMenu(i.itemId);
-                String c = mi == null ? "Uncategorized" : mi.category;
-                categories.merge(c, i.qty, Integer::sum);
-                topItems.merge(mi == null ? "Unknown item" : mi.name, i.qty, Integer::sum);
-            }
-        }
-        Map<String, Object> r = new LinkedHashMap<>();
-        r.put("totalOrders", total); r.put("completed", completed); r.put("cancelled", cancelled); r.put("pending", pending);
-        r.put("totalSales", r2(sales)); r.put("dineIn", dine); r.put("parcel", parcel);
-        r.put("paymentMethods", methods); r.put("categories", categories);
-        r.put("topItems", topItems);
-        r.put("averageOrder", r2(completed == 0 ? 0 : sales / completed));
-        r.put("parcelSales", r2(typeSales.getOrDefault("PARCEL", 0d)));
-        r.put("dineInSales", r2(typeSales.getOrDefault("DINE_IN", 0d)));
-        r.put("tableTurnover", tableTurns.values().stream().mapToInt(Integer::intValue).sum());
-        int peakHour = peakHours.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(-1);
-        r.put("peakHour", peakHour < 0 ? "-" : String.format(Locale.ROOT, "%02d:00", peakHour));
-        return r;
+        return reportingService.reports(filters);
     }
 
     // ===================== complete payment management =====================
@@ -1879,28 +1596,11 @@ public final class Store {
      * @return payment methods and configuration state
      */
     public synchronized Map<String, Object> paymentMethods() {
-        Map<String, Object> r = new LinkedHashMap<>();
-        r.put("methods", paymentMethods);
-        Map<String, Boolean> configured = new LinkedHashMap<>();
-        for (String k : paymentMethods.keySet()) configured.put(k, paymentMethodConfigured(k));
-        r.put("configured", configured);
-        return r;
+        return paymentConfigurationService.paymentMethods();
     }
 
     private boolean paymentMethodConfigured(String method) {
-        if (method.equals("CASH")) return true;
-        if (method.equals("JAZZCASH") || method.equals("EASYPAISA"))
-            return !clean(merchantValue(method + "_ACCOUNT_NUMBER"), 1).isEmpty();
-        if (isStripePaymentMethod(method))
-            return stripePaymentConfigured();
-        return false;
-    }
-
-    private boolean stripePaymentConfigured() {
-        return !clean(merchantValue("STRIPE_SECRET_KEY"), 1).isEmpty()
-            && !clean(merchantValue("STRIPE_WEBHOOK_SECRET"), 1).isEmpty()
-            && !clean(merchantValue("STRIPE_PUBLIC_BASE_URL"), 1).isEmpty()
-            && clean(merchantValue("STRIPE_CURRENCY"), 3).matches("(?i)[a-z]{3}");
+        return paymentConfigurationService.paymentMethodConfigured(method);
     }
 
     private static boolean isStripePaymentMethod(String method) {
@@ -1916,15 +1616,7 @@ public final class Store {
      * @return updated payment methods
      */
     public synchronized Map<String, Object> setPaymentMethod(String method, boolean enabled, String actor) {
-        method = method.toUpperCase();
-        if (!paymentMethods.containsKey(method)) throw new ApiException(400, "Unknown payment method");
-        if (method.equals("CASH") && !enabled) throw new ApiException(400, "Cash is the mandatory fallback payment method");
-        if (enabled && !paymentMethodConfigured(method))
-            throw new ApiException(400, "Configure this payment method before enabling it");
-        paymentMethods.put(method, enabled);
-        audit(actor, "PAYMENT_METHOD_UPDATED", method, Map.of("enabled", enabled));
-        save();
-        return paymentMethods();
+        return paymentConfigurationService.setPaymentMethod(method, enabled, actor);
     }
 
     /**
@@ -1934,35 +1626,7 @@ public final class Store {
      * @return transaction rows
      */
     public synchronized List<Object> transactions(Map<String, String> filters) {
-        List<Object> result = new ArrayList<>();
-        for (int i = orders.size() - 1; i >= 0; i--) {
-            Order o = orders.get(i);
-            String method = o.paymentMethod.isEmpty() ? "CASH" : o.paymentMethod;
-            String query = filters.getOrDefault("query", "").toLowerCase();
-            String methodFilter = filters.getOrDefault("method", "");
-            String statusFilter = filters.getOrDefault("status", "");
-            if (!query.isEmpty() && !("TT-" + o.id).toLowerCase().contains(query)
-                && !String.valueOf(o.id).contains(query)
-                && !(o.paymentReference != null && o.paymentReference.toLowerCase().contains(query))
-                && !(o.customerName != null && o.customerName.toLowerCase().contains(query))
-                && !(o.phone != null && o.phone.contains(query))) continue;
-            if (!methodFilter.isEmpty() && !method.equalsIgnoreCase(methodFilter)) continue;
-            if (!statusFilter.isEmpty() && !o.paymentStatus.equalsIgnoreCase(statusFilter)) continue;
-            Map<String, Object> t = new LinkedHashMap<>();
-            t.put("transactionId", "TT-" + o.id);
-            t.put("orderId", o.id);
-            t.put("customerName", o.customerName);
-            t.put("phone", o.phone);
-            t.put("method", method);
-            t.put("amount", o.total);
-            t.put("createdAt", o.createdAt);
-            t.put("status", o.paymentStatus);
-            t.put("reference", o.paymentReference);
-            t.put("refundedAmount", o.refundedAmount);
-            t.put("refundStatus", o.refundedAmount <= 0 ? "NONE" : o.refundedAmount >= o.total ? "COMPLETED" : "PARTIALLY_REFUNDED");
-            result.add(t);
-        }
-        return result;
+        return reportingService.transactions(filters);
     }
 
     /**
@@ -1971,34 +1635,7 @@ public final class Store {
      * @return payment overview
      */
     public synchronized Map<String, Object> paymentOverview() {
-        double revenue = 0, cash = 0, card = 0, jazz = 0, easypaisa = 0, online = 0, refunds = 0;
-        int paid = 0, pending = 0, failed = 0;
-        long day = ONE_DAY_MILLIS, now = System.currentTimeMillis();
-        double today = 0, week = 0, month = 0;
-        for (Order o : orders) {
-            if (o.paymentStatus.equals("PAID") || o.paymentStatus.equals("PARTIALLY_REFUNDED") || o.paymentStatus.equals("REFUNDED")) {
-                double net = o.total - o.refundedAmount;
-                revenue += net; paid++;
-                String m = o.paymentMethod;
-                if (m.equals("CASH")) cash += net;
-                else if (m.contains("CARD")) card += net;
-                else if (m.equals("JAZZCASH")) jazz += net;
-                else if (m.equals("EASYPAISA")) easypaisa += net;
-                else online += net;
-                if (now - o.paidAt <= day) today += net;
-                if (now - o.paidAt <= 7 * day) week += net;
-                if (now - o.paidAt <= 30 * day) month += net;
-            } else if (o.paymentStatus.equals("PENDING") || o.paymentStatus.equals("UNPAID")) pending++;
-            else if (o.paymentStatus.equals("FAILED")) failed++;
-            refunds += o.refundedAmount;
-        }
-        Map<String, Object> r = new LinkedHashMap<>();
-        r.put("revenue", r2(revenue)); r.put("cash", r2(cash)); r.put("card", r2(card));
-        r.put("jazzCash", r2(jazz)); r.put("easyPaisa", r2(easypaisa)); r.put("online", r2(online));
-        r.put("refunded", r2(refunds)); r.put("paid", paid); r.put("pending", pending); r.put("failed", failed);
-        r.put("today", r2(today)); r.put("week", r2(week)); r.put("month", r2(month));
-        r.put("methods", paymentMethods);
-        return r;
+        return reportingService.paymentOverview();
     }
 
     /**
@@ -2007,27 +1644,7 @@ public final class Store {
      * @return merchant settings view
      */
     public synchronized Map<String, Object> merchantSettingsView() {
-        Map<String, Object> r = new LinkedHashMap<>();
-        r.put("environment", merchantSettings.getOrDefault("environment", "sandbox"));
-        String baseUrl = merchantValue("STRIPE_PUBLIC_BASE_URL");
-        r.put("publicBaseUrl", baseUrl);
-        r.put("webhookUrl", baseUrl.isEmpty() ? "" : baseUrl.replaceAll("/+$", "") + "/api/payment/webhook"
-            + (isDefault ? "" : "?r=" + java.net.URLEncoder.encode(slug, StandardCharsets.UTF_8)));
-        r.put("jazzCashConfigured", !clean(merchantValue("JAZZCASH_ACCOUNT_NUMBER"), 1).isEmpty());
-        r.put("easyPaisaConfigured", !clean(merchantValue("EASYPAISA_ACCOUNT_NUMBER"), 1).isEmpty());
-        r.put("stripeSecretConfigured", !clean(merchantValue("STRIPE_SECRET_KEY"), 1).isEmpty());
-        r.put("stripeWebhookConfigured", !clean(merchantValue("STRIPE_WEBHOOK_SECRET"), 1).isEmpty());
-        r.put("cardConfigured", paymentMethodConfigured("CREDIT_CARD"));
-        r.put("onlineConfigured", paymentMethodConfigured("ONLINE"));
-        r.put("stripeCurrency", merchantValue("STRIPE_CURRENCY"));
-        r.put("credentialsStoredServerSide", true);
-        r.put("jazzCashAccountName", merchantValue("JAZZCASH_ACCOUNT_NAME"));
-        r.put("jazzCashAccountNumber", merchantValue("JAZZCASH_ACCOUNT_NUMBER"));
-        r.put("jazzCashInstructions", merchantValue("JAZZCASH_INSTRUCTIONS"));
-        r.put("easyPaisaAccountName", merchantValue("EASYPAISA_ACCOUNT_NAME"));
-        r.put("easyPaisaAccountNumber", merchantValue("EASYPAISA_ACCOUNT_NUMBER"));
-        r.put("easyPaisaInstructions", merchantValue("EASYPAISA_INSTRUCTIONS"));
-        return r;
+        return paymentConfigurationService.merchantSettingsView();
     }
 
     /**
@@ -2038,38 +1655,7 @@ public final class Store {
      * @return updated settings view
      */
     public synchronized Map<String, Object> updateMerchantSettings(Map<String, Object> in, String actor) {
-        String[] secrets = {"STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"};
-        for (String k : secrets) {
-            String value = clean(in.get(k), 300);
-            if (!value.isEmpty()) merchantSettings.put(k, value);
-        }
-        String[] walletFields = {"JAZZCASH_ACCOUNT_NAME","JAZZCASH_ACCOUNT_NUMBER","JAZZCASH_INSTRUCTIONS",
-            "EASYPAISA_ACCOUNT_NAME","EASYPAISA_ACCOUNT_NUMBER","EASYPAISA_INSTRUCTIONS"};
-        for (String k : walletFields) if (in.containsKey(k)) merchantSettings.put(k, clean(in.get(k), 200));
-        if (in.containsKey("environment")) merchantSettings.put("environment", clean(in.get("environment"), 20));
-        if (in.containsKey("STRIPE_PUBLIC_BASE_URL")) {
-            String base = clean(in.get("STRIPE_PUBLIC_BASE_URL"), 300);
-            if (!base.isEmpty()) {
-                try {
-                    java.net.URI uri = java.net.URI.create(base);
-                    if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
-                            || uri.getRawUserInfo() != null || uri.getRawQuery() != null || uri.getRawFragment() != null
-                            || (uri.getRawPath() != null && !uri.getRawPath().isEmpty() && !uri.getRawPath().equals("/")))
-                        throw new ApiException(400, "Public website URL must be an HTTPS site origin without query or fragment");
-                } catch (IllegalArgumentException e) {
-                    throw new ApiException(400, "Public website URL is invalid");
-                }
-            }
-            merchantSettings.put("STRIPE_PUBLIC_BASE_URL", base.replaceAll("/+$", ""));
-        }
-        if (in.containsKey("STRIPE_CURRENCY")) {
-            String code = clean(in.get("STRIPE_CURRENCY"), 3).toLowerCase(Locale.ROOT);
-            if (!code.matches("[a-z]{3}")) throw new ApiException(400, "Stripe currency must be a 3-letter ISO currency code");
-            merchantSettings.put("STRIPE_CURRENCY", code);
-        }
-        audit(actor, "MERCHANT_SETTINGS_UPDATED", "MERCHANT", Map.of("changed", true));
-        save();
-        return merchantSettingsView();
+        return paymentConfigurationService.updateMerchantSettings(in, actor);
     }
 
     /**
