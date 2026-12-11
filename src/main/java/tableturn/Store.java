@@ -188,6 +188,12 @@ public final class Store {
         sessions.values().removeIf(x -> x.exp() < now);
     }
 
+    /**
+     * Returns the active session for a token.
+     *
+     * @param token session token
+     * @return session or null when expired/unknown
+     */
     public synchronized Session session(String token) {
         Session s = sessions.get(token);
         if (s == null) return null;
@@ -195,6 +201,10 @@ public final class Store {
         return s;
     }
 
+    /** Invalidates a session token.
+     *
+     * @param token session token
+     */
     public synchronized void logout(String token) { sessions.remove(token); }
 
     /**
@@ -257,6 +267,14 @@ public final class Store {
     }
 
     // ===================== staff login =====================
+    /**
+     * Authenticates a staff account.
+     *
+     * @param user username
+     * @param pass password
+     * @param ip client address
+     * @return login token and role
+     */
     public synchronized Map<String, Object> login(String user, String pass, String ip) {
         String u = user.toLowerCase();
         String k1 = "staff-ip:" + ip + ":" + u, k2 = "staff-user:" + u;
@@ -296,6 +314,10 @@ public final class Store {
     }
 
     /** Returns staff accounts for the administrator screen without credentials. */
+    /** Returns staff accounts without credential hashes.
+     *
+     * @return staff account summaries
+     */
     public synchronized List<Object> adminStaff() {
         List<Object> l = new ArrayList<>();
         for (Map.Entry<String, String[]> e : users.entrySet())
@@ -305,6 +327,12 @@ public final class Store {
         return l;
     }
 
+    /**
+     * Creates a staff account.
+     *
+     * @param in staff fields
+     * @return created account summary
+     */
     public Map<String, Object> addStaff(Map<String, Object> in) {
         String u = Json.s(in.get("username")).trim().toLowerCase();
         String role = Json.s(in.get("role")).toUpperCase();
@@ -325,6 +353,13 @@ public final class Store {
         }
     }
 
+    /**
+     * Replaces a staff account password.
+     *
+     * @param u username
+     * @param pass new password
+     * @return operation result
+     */
     public Map<String, Object> setStaffPassword(String u, String pass) {
         AccountSecurity.validatePassword(pass);
         byte[] salt = randomBytes(16);
@@ -339,6 +374,12 @@ public final class Store {
         }
     }
 
+    /**
+     * Deletes a staff account.
+     *
+     * @param u username
+     * @return operation result
+     */
     public synchronized Map<String, Object> deleteStaff(String u) {
         Map<String, Object> a = findStaff(u);
         if (a == null) throw new ApiException(404, "Staff account not found (built-in accounts cannot be deleted)");
@@ -453,6 +494,12 @@ public final class Store {
         }
     }
 
+    /**
+     * Returns the authenticated customer's safe profile.
+     *
+     * @param se customer session
+     * @return customer profile
+     */
     public synchronized Map<String, Object> customerMe(Session se) {
         Customer c = findCustomer(Integer.parseInt(se.user()));
         if (c == null) throw new ApiException(401, "Account not found, please login again");
@@ -461,6 +508,14 @@ public final class Store {
         return m;
     }
 
+    /**
+     * Changes an authenticated customer's password.
+     *
+     * @param se customer session
+     * @param oldPass current password
+     * @param newPass replacement password
+     * @return operation result
+     */
     public Map<String, Object> changePassword(Session se, String oldPass, String newPass) {
         AccountSecurity.validatePassword(newPass);
         Customer c;
@@ -486,6 +541,12 @@ public final class Store {
         }
     }
 
+    /**
+     * Lists a customer's orders.
+     *
+     * @param se customer session
+     * @return newest customer orders
+     */
     public synchronized List<Object> customerOrders(Session se) {
         int cid = Integer.parseInt(se.user());
         List<Object> l = new ArrayList<>();
@@ -494,6 +555,13 @@ public final class Store {
         return l;
     }
 
+    /**
+     * Creates a customer refund request.
+     *
+     * @param in refund fields
+     * @param se customer session
+     * @return refund request
+     */
     public synchronized Map<String, Object> customerRefundRequest(Map<String, Object> in, Session se) {
         int orderId = (int) Json.n0(in.get("orderId"));
         Order order = findOrder(orderId);
@@ -502,6 +570,12 @@ public final class Store {
         return requestRefund(orderId, Json.n0(in.get("amount")), Json.s(in.get("reason")), se.user());
     }
 
+    /**
+     * Lists customer-visible refund requests.
+     *
+     * @param se customer session
+     * @return refund records
+     */
     public synchronized List<Object> customerRefunds(Session se) {
         int customerId = Integer.parseInt(se.user());
         List<Object> result = new ArrayList<>();
@@ -522,6 +596,12 @@ public final class Store {
         return result;
     }
 
+    /**
+     * Lists customer refund, feedback and chat notifications.
+     *
+     * @param se customer session
+     * @return notifications
+     */
     public synchronized List<Object> customerNotifications(Session se) {
         int customerId = Integer.parseInt(se.user());
         List<Object> result = new ArrayList<>();
@@ -562,6 +642,13 @@ public final class Store {
         return result;
     }
 
+    /**
+     * Submits verified customer feedback.
+     *
+     * @param in feedback fields
+     * @param se customer session
+     * @return saved feedback
+     */
     public synchronized Map<String, Object> submitFeedback(Map<String, Object> in, Session se) {
         int orderId = (int) Json.n0(in.get("orderId"));
         Order order = findOrder(orderId);
@@ -614,6 +701,12 @@ public final class Store {
         return row;
     }
 
+    /**
+     * Lists feedback visible to the staff role.
+     *
+     * @param se staff session
+     * @return feedback records
+     */
     public synchronized List<Object> feedbackList(Session se) {
         List<Object> result = new ArrayList<>();
         for (int i = feedback.size() - 1; i >= 0; i--) {
@@ -623,6 +716,12 @@ public final class Store {
         return result;
     }
 
+    /**
+     * Lists feedback submitted by a customer.
+     *
+     * @param se customer session
+     * @return feedback records
+     */
     public synchronized List<Object> customerFeedback(Session se) {
         int customerId = Integer.parseInt(se.user());
         List<Object> result = new ArrayList<>();
@@ -646,6 +745,14 @@ public final class Store {
         return false;
     }
 
+    /**
+     * Replies to visible feedback.
+     *
+     * @param id feedback identifier
+     * @param reply staff response
+     * @param se staff session
+     * @return updated feedback
+     */
     public synchronized Map<String, Object> replyFeedback(String id, String reply, Session se) {
         String text = clean(reply, 1000);
         if (text.isEmpty()) throw new ApiException(400, "Reply is required");
@@ -658,6 +765,14 @@ public final class Store {
         throw new ApiException(404, "Feedback not found");
     }
 
+    /**
+     * Updates a visible feedback status.
+     *
+     * @param id feedback identifier
+     * @param status new status
+     * @param se staff session
+     * @return updated feedback
+     */
     public synchronized Map<String, Object> updateFeedbackStatus(String id, String status, Session se) {
         String next = status.toUpperCase(Locale.ROOT);
         if (!List.of("OPEN", "IN_REVIEW", "RESOLVED").contains(next))
@@ -672,6 +787,12 @@ public final class Store {
         throw new ApiException(404, "Feedback not found");
     }
 
+    /**
+     * Lists conversations accessible to the session.
+     *
+     * @param se authenticated session
+     * @return conversations
+     */
     public synchronized List<Object> listChats(Session se) {
         List<Object> result = new ArrayList<>();
         for (int i = conversations.size() - 1; i >= 0; i--) {
@@ -681,6 +802,16 @@ public final class Store {
         return result;
     }
 
+    /**
+     * Adds a message to an accessible conversation.
+     *
+     * @param conversationId conversation identifier, or empty to create one
+     * @param message message text
+     * @param department customer-selected department
+     * @param orderId optional related order
+     * @param se authenticated session
+     * @return updated conversation
+     */
     public synchronized Map<String, Object> postChatMessage(String conversationId, String message,
             String department, int orderId, Session se) {
         String text = clean(message, 2000);
@@ -752,6 +883,12 @@ public final class Store {
         return l;
     }
 
+    /**
+     * Generates a temporary password for a customer.
+     *
+     * @param id customer identifier
+     * @return customer details and temporary password
+     */
     public Map<String, Object> resetCustomerPassword(int id) {
         String temp = randomText(8);
         byte[] salt = new byte[16];
@@ -821,6 +958,12 @@ public final class Store {
     private byte[] randomBytes(int n) { byte[] b = new byte[n]; rnd.nextBytes(b); return b; }
 
     // ===================== many restaurants (each has its own menu, QR codes, staff and orders) =====================
+    /**
+     * Returns a registered restaurant store.
+     *
+     * @param slug restaurant slug
+     * @return restaurant store
+     */
     public static Store of(String slug) {
         if (slug == null || slug.isBlank() || slug.equals("default")) return I;
         synchronized (REG) {
@@ -830,6 +973,7 @@ public final class Store {
         }
     }
 
+    /** Loads all restaurant stores from the configured data directory. */
     public static void loadAll() {
         Path dir = Paths.get(env("TT_DATA_DIR", "data"), "restaurants");
         if (!Files.isDirectory(dir)) return;
@@ -848,6 +992,15 @@ public final class Store {
         }
     }
 
+    /**
+     * Creates a restaurant and owner account.
+     *
+     * @param name restaurant name
+     * @param slug unique link name
+     * @param adminUser owner username
+     * @param adminPass owner password
+     * @return restaurant summary
+     */
     public static Map<String, Object> createRestaurant(String name, String slug, String adminUser, String adminPass) {
         name = clean(name, 50); slug = Json.s(slug).trim().toLowerCase();
         if (name.isEmpty()) throw new ApiException(400, "Restaurant name is required");
@@ -866,6 +1019,10 @@ public final class Store {
         return st.summary();
     }
 
+    /** Returns summaries for all registered restaurants.
+     *
+     * @return restaurant summaries
+     */
     public static List<Object> listRestaurants() {
         List<Object> l = new ArrayList<>();
         l.add(I.summary());
@@ -873,6 +1030,14 @@ public final class Store {
         return l;
     }
 
+    /**
+     * Resets an owner account password for a restaurant.
+     *
+     * @param slug restaurant slug
+     * @param user owner username
+     * @param pass new password
+     * @return operation result
+     */
     public static Map<String, Object> resetRestaurantAdmin(String slug, String user, String pass) {
         Store st = of(slug);
         if (st.isDefault) throw new ApiException(400, "The main restaurant uses the server passwords (TT_ADMIN_PASS)");
@@ -887,6 +1052,11 @@ public final class Store {
 
     private synchronized Map<String, Object> findStaffPublic(String u) { return findStaff(u); }
 
+    /**
+     * Returns a safe restaurant summary.
+     *
+     * @return restaurant summary
+     */
     public synchronized Map<String, Object> summary() {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("slug", slug); m.put("name", restaurantName);
@@ -921,6 +1091,11 @@ public final class Store {
     }
 
     // ===================== config / settings =====================
+    /**
+     * Returns public restaurant configuration.
+     *
+     * @return configuration
+     */
     public synchronized Map<String, Object> config() {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("restaurantName", restaurantName);
@@ -966,6 +1141,12 @@ public final class Store {
         wallets.put(method, details);
     }
 
+    /**
+     * Updates restaurant settings.
+     *
+     * @param in settings fields
+     * @return updated configuration
+     */
     public synchronized Map<String, Object> updateSettings(Map<String, Object> in) {
         String name = clean(in.get("restaurantName"), 50);
         double t = Json.n(in.get("tables")), tax = Json.n(in.get("taxPercent"));
@@ -999,6 +1180,11 @@ public final class Store {
     }
 
     // ===================== menu (features 1 and 5) =====================
+    /**
+     * Lists the restaurant menu.
+     *
+     * @return menu items
+     */
     public synchronized List<Object> menuList() {
         List<Object> l = new ArrayList<>();
         for (MenuItem m : menu) l.add(m.toMap());
@@ -1028,14 +1214,28 @@ public final class Store {
         return new Object[]{img.substring(5, sc), Base64.getDecoder().decode(img.substring(c + 1))};
     }
 
+    /**
+     * Returns a menu image.
+     *
+     * @param id menu item identifier
+     * @return MIME type and bytes
+     */
     public synchronized Object[] menuImage(int id) {
         MenuItem m = findMenu(id);
         if (m == null) throw new ApiException(404, "No image");
         return decodeImage(m.image);
     }
 
+    /** Returns the restaurant logo image.
+     *
+     * @return MIME type and bytes
+     */
     public synchronized Object[] logoImage() { return decodeImage(logo); }
 
+    /** Returns the restaurant menu pamphlet image.
+     *
+     * @return MIME type and bytes
+     */
     public synchronized Object[] pamphletImage() { return decodeImage(pamphlet); }
 
     // ===================== estimated time =====================
@@ -1046,6 +1246,11 @@ public final class Store {
         return prepMinutes + Math.min(ahead * 2, 40);
     }
 
+    /**
+     * Returns the current estimated preparation time.
+     *
+     * @return estimated minutes
+     */
     public synchronized Map<String, Object> eta() { return Map.of("minutes", estimateMinutes()); }
 
     /** Kitchen / admin sets how many minutes from NOW the order will be ready. */
@@ -1104,6 +1309,13 @@ public final class Store {
         return m.toMap();
     }
 
+    /**
+     * Updates a menu item.
+     *
+     * @param id menu item identifier
+     * @param in menu fields
+     * @return updated menu item
+     */
     public synchronized Map<String, Object> updateMenu(int id, Map<String, Object> in) {
         MenuItem m = findMenu(id);
         if (m == null) throw new ApiException(404, "Menu item not found");
@@ -1128,6 +1340,11 @@ public final class Store {
         return m.toMap();
     }
 
+    /**
+     * Deletes a menu item.
+     *
+     * @param id menu item identifier
+     */
     public synchronized void deleteMenu(int id) {
         MenuItem m = findMenu(id);
         if (m == null) throw new ApiException(404, "Menu item not found");
@@ -1178,6 +1395,13 @@ public final class Store {
         return null;
     }
 
+    /**
+     * Returns an order visible to the session.
+     *
+     * @param id order identifier
+     * @param se authenticated session
+     * @return order representation
+     */
     public synchronized Map<String, Object> getOrder(int id, Session se) {
         Order o = findOrder(id);
         if (o == null) throw new ApiException(404, "Order not found");
@@ -1186,6 +1410,11 @@ public final class Store {
         return o.toMap();
     }
 
+    /**
+     * Lists recent orders for staff.
+     *
+     * @return recent order representations
+     */
     public synchronized List<Object> staffOrders() {
         List<Object> l = new ArrayList<>();
         for (int i = orders.size() - 1; i >= 0 && l.size() < 300; i--) l.add(orders.get(i).toMap());
@@ -1210,6 +1439,13 @@ public final class Store {
     }
 
     // ===================== billing + cash payment (feature 6) =====================
+    /**
+     * Settles an order using its configured strategy.
+     *
+     * @param id order identifier
+     * @param received amount received
+     * @return updated order
+     */
     public synchronized Map<String, Object> pay(int id, double received) {
         Order o = findOrder(id);
         if (o == null) throw new ApiException(404, "Order not found");
@@ -1252,6 +1488,14 @@ public final class Store {
         return o.toMap();
     }
 
+    /**
+     * Records a customer wallet transaction reference.
+     *
+     * @param id order identifier
+     * @param session customer session
+     * @param reference wallet receipt reference
+     * @return updated order
+     */
     public synchronized Map<String, Object> submitWalletReference(int id, Session session, String reference) {
         Order o = findOrder(id);
         if (o == null || !session.role().equals("CUSTOMER") || o.customerId != Integer.parseInt(session.user()))
@@ -1270,6 +1514,13 @@ public final class Store {
         return o.toMap();
     }
 
+    /**
+     * Creates or reuses a Stripe checkout session.
+     *
+     * @param id order identifier
+     * @param session customer session
+     * @return checkout URL
+     */
     public Map<String, Object> createStripeCheckout(int id, Session session) {
         synchronized (externalPaymentLock("checkout:" + id)) {
             String secret, baseUrl, currencyCode, previousSession;
@@ -1415,6 +1666,12 @@ public final class Store {
 
     private record CheckoutAttempt(int attempt, String url) {}
 
+    /**
+     * Applies a verified Stripe event.
+     *
+     * @param event verified Stripe event
+     * @return acknowledgement
+     */
     public synchronized Map<String, Object> confirmStripeWebhook(Map<String, Object> event) {
         String type = Json.s(event.get("type"));
         if (type.equals("refund.updated")) return confirmStripeRefundWebhook(event);
@@ -1498,6 +1755,13 @@ public final class Store {
         return minor;
     }
 
+    /**
+     * Verifies and processes a Stripe webhook.
+     *
+     * @param payload raw request payload
+     * @param signature Stripe signature header
+     * @return acknowledgement
+     */
     public Map<String, Object> processStripeWebhook(String payload, String signature) {
         String secret;
         synchronized (this) { secret = clean(merchantValue("STRIPE_WEBHOOK_SECRET"), 300); }
@@ -1514,6 +1778,13 @@ public final class Store {
         synchronized (this) { return confirmStripeWebhook(event); }
     }
 
+    /**
+     * Records a payment refund.
+     *
+     * @param id order identifier
+     * @param amount refundable amount
+     * @return updated order
+     */
     public synchronized Map<String, Object> refundPayment(int id, double amount) {
         Order o = findOrder(id);
         if (o == null) throw new ApiException(404, "Order not found");
@@ -1528,6 +1799,12 @@ public final class Store {
         return o.toMap();
     }
 
+    /**
+     * Builds restaurant reports.
+     *
+     * @param filters report filters
+     * @return report values
+     */
     public synchronized Map<String, Object> reports(Map<String, String> filters) {
         int total = 0, completed = 0, cancelled = 0, pending = 0;
         double sales = 0;
@@ -1583,6 +1860,11 @@ public final class Store {
     }
 
     // ===================== complete payment management =====================
+    /**
+     * Returns payment method configuration.
+     *
+     * @return payment methods and configuration state
+     */
     public synchronized Map<String, Object> paymentMethods() {
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("methods", paymentMethods);
@@ -1612,6 +1894,14 @@ public final class Store {
         return method.equals("DEBIT_CARD") || method.equals("CREDIT_CARD") || method.equals("ONLINE");
     }
 
+    /**
+     * Enables or disables a payment method.
+     *
+     * @param method payment method
+     * @param enabled desired state
+     * @param actor staff username
+     * @return updated payment methods
+     */
     public synchronized Map<String, Object> setPaymentMethod(String method, boolean enabled, String actor) {
         method = method.toUpperCase();
         if (!paymentMethods.containsKey(method)) throw new ApiException(400, "Unknown payment method");
@@ -1624,6 +1914,12 @@ public final class Store {
         return paymentMethods();
     }
 
+    /**
+     * Lists filtered payment transactions.
+     *
+     * @param filters search and status filters
+     * @return transaction rows
+     */
     public synchronized List<Object> transactions(Map<String, String> filters) {
         List<Object> result = new ArrayList<>();
         for (int i = orders.size() - 1; i >= 0; i--) {
@@ -1656,6 +1952,11 @@ public final class Store {
         return result;
     }
 
+    /**
+     * Returns aggregate payment values.
+     *
+     * @return payment overview
+     */
     public synchronized Map<String, Object> paymentOverview() {
         double revenue = 0, cash = 0, card = 0, jazz = 0, easypaisa = 0, online = 0, refunds = 0;
         int paid = 0, pending = 0, failed = 0;
@@ -1687,6 +1988,11 @@ public final class Store {
         return r;
     }
 
+    /**
+     * Returns merchant settings with secret values hidden.
+     *
+     * @return merchant settings view
+     */
     public synchronized Map<String, Object> merchantSettingsView() {
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("environment", merchantSettings.getOrDefault("environment", "sandbox"));
@@ -1711,6 +2017,13 @@ public final class Store {
         return r;
     }
 
+    /**
+     * Updates merchant and payment provider settings.
+     *
+     * @param in settings fields
+     * @param actor staff username
+     * @return updated settings view
+     */
     public synchronized Map<String, Object> updateMerchantSettings(Map<String, Object> in, String actor) {
         String[] secrets = {"STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"};
         for (String k : secrets) {
@@ -1746,6 +2059,15 @@ public final class Store {
         return merchantSettingsView();
     }
 
+    /**
+     * Requests a refund for a paid order.
+     *
+     * @param orderId order identifier
+     * @param amount requested amount
+     * @param reason refund reason
+     * @param actor requester
+     * @return refund request
+     */
     public synchronized Map<String, Object> requestRefund(int orderId, double amount, String reason, String actor) {
         Order o = findOrder(orderId);
         if (o == null) throw new ApiException(404, "Order not found");
@@ -1772,6 +2094,15 @@ public final class Store {
         return r;
     }
 
+    /**
+     * Approves, rejects or completes a refund.
+     *
+     * @param refundId refund identifier
+     * @param action APPROVE, REJECT or COMPLETE
+     * @param actor staff username
+     * @param decisionReason required rejection reason
+     * @return updated refund
+     */
     public Map<String, Object> processRefund(String refundId, String action, String actor, String decisionReason) {
         action = action.toUpperCase(Locale.ROOT);
         if (action.equals("COMPLETE")) {
@@ -1885,6 +2216,11 @@ public final class Store {
         return null;
     }
 
+    /**
+     * Lists refund requests for staff.
+     *
+     * @return refund records
+     */
     public synchronized List<Object> refundList() {
         List<Object> result = new ArrayList<>();
         for (Map<String, Object> refund : refunds) {
@@ -1909,6 +2245,11 @@ public final class Store {
         auditLogs.add(row);
         while (auditLogs.size() > 5000) auditLogs.remove(0);
     }
+    /**
+     * Returns audit log entries.
+     *
+     * @return audit entries
+     */
     public synchronized List<Object> auditLogs() { return new ArrayList<Object>(auditLogs); }
 
     // ===================== helpers =====================
@@ -1974,6 +2315,9 @@ public final class Store {
     }
 
     @SuppressWarnings("unchecked")
+    /**
+     * Loads restaurant state and initializes derived values.
+     */
     public synchronized void load() {
         try {
             if (Files.exists(file)) {
