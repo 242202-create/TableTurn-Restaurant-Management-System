@@ -5,8 +5,8 @@
 | Check | Result |
 |---|---:|
 | Maven build | BUILD SUCCESS |
-| JUnit | 50 passed, 0 failures, 0 errors |
-| Whole-project line coverage | 70.21% (1,643 / 2,340 lines) |
+| JUnit | 60 passed, 0 failures, 0 errors |
+| Whole-project line coverage | 70.51% (1,695 / 2,404 lines) |
 | JaCoCo quality gate | Passed at 70% |
 | Checkstyle | 0 violations |
 | PMD | 0 violations |
@@ -19,6 +19,8 @@
 ## Implementation
 
 - Added `OrderFactory` and `PaymentStrategyFactory` creational patterns.
+- Extracted `OrderWorkflow` and `AccountSecurity` from `Store`.
+- Added daemon background autosave with synchronized persistence and shutdown hook.
 - Added explicit preconditions, postconditions and order invariants.
 - Added Strategy, State, Observer and Facade/MVC structure.
 - Extracted duplicate Stripe request handling into a shared `send()` helper.
@@ -28,8 +30,10 @@
 
 ## Testing evidence
 
-- 50 JUnit tests cover domain, persistence, Store workflows, HTTP routes, Stripe verification,
+- 60 JUnit tests cover domain, persistence, Store workflows, HTTP routes, Stripe verification,
   MVC controller behavior and boundary/error cases.
+- `PublicApiDocumentationTest` audits all public method Javadocs.
+- `SourceHygieneTest` rejects stdout logging and unfinished source markers.
 - Test-first evidence:
   - `54f0954` added a failing order-invariant test.
   - `f35b838` implemented the invariant and made the test pass.
@@ -44,7 +48,7 @@
 | SpotBugs | 49 | 0 |
 | CPD duplicate blocks | 1 | 0 |
 | Longest Store method | 130 lines | 62 lines |
-| Whole-project line coverage | 29.5% | 70.21% |
+| Whole-project line coverage | 29.5% | 70.51% |
 | Javadoc warnings | 66 | 0 |
 
 Reports are stored under `quality-reports/after/`.
