@@ -25,7 +25,7 @@ public class StoreCoverageTest {
     public TemporaryFolder folder = new TemporaryFolder();
 
     @Test
-    public void staffSettingsMenuAndQrWorkflow() {
+    public void staffWorkflow_settingsMenuAndQr_succeeds() {
         Store store = store();
         store.addStaff(Map.of("username", "manager", "role", "MANAGER",
                 "password", "manager123"));
@@ -67,7 +67,7 @@ public class StoreCoverageTest {
     }
 
     @Test
-    public void customerOrderPaymentRefundAndReportWorkflow() {
+    public void customerWorkflow_orderPaymentRefundReport_succeeds() {
         Store store = store();
         store.addMenu(Map.of("name", "Tea", "price", 100.0));
         Map<String, Object> signup = store.signup(Map.of(
@@ -111,7 +111,7 @@ public class StoreCoverageTest {
     }
 
     @Test
-    public void feedbackChatAndNotificationWorkflow() {
+    public void feedbackWorkflow_chatAndNotifications_succeeds() {
         Store store = store();
         store.addStaff(Map.of("username", "admin", "role", "ADMIN",
                 "password", "admin123"));
@@ -156,7 +156,7 @@ public class StoreCoverageTest {
     }
 
     @Test
-    public void invalidPartitionsAreRejectedAndPersistenceRoundTrips() {
+    public void persistence_invalidPartitions_rejectedAndRoundTrips() {
         Path file = folder.getRoot().toPath().resolve("tableturn.json");
         Store store = new Store("coverage", file, false);
         store.load();
@@ -183,7 +183,7 @@ public class StoreCoverageTest {
     }
 
     @Test
-    public void serviceGeneratedIdsRemainUniqueUnderConcurrentAccess() {
+    public void idGeneration_concurrentAccess_staysUnique() {
         Store store = store();
         Set<Integer> menuIds = IntStream.range(0, 1000).parallel()
                 .mapToObj(index -> store.nextMenuIdForService())
@@ -196,7 +196,7 @@ public class StoreCoverageTest {
     }
 
     @Test
-    public void walletMerchantAndStripeConfigurationBranchesAreCovered() {
+    public void configuration_walletAndStripeBranches_behaveCorrectly() {
         Store store = store();
         store.addMenu(Map.of("name", "Burger", "price", 500.0));
         Map<String, Object> merchant = store.updateMerchantSettings(Map.of(
@@ -232,7 +232,7 @@ public class StoreCoverageTest {
     }
 
     @Test
-    public void webhookAndRefundErrorBranchesAreExplicitlyCovered() {
+    public void webhookAndRefund_errorBranches_areRejected() {
         Store store = store();
         assertThrows(ApiException.class,
                 () -> store.processStripeWebhook("{}", "t=1,v1=bad"));

@@ -19,7 +19,7 @@ public class UnusedCodeAuditTest {
                     + "[A-Za-z0-9_<>, ?\\[\\]]+\\s+([A-Za-z0-9_]+)\\s*\\([^;]*\\)\\s*(?:\\{|throws)");
 
     @Test
-    public void noPrivateMethodIsUnreferenced() throws Exception {
+    public void noPrivateMethod_allSources_isUnreferenced() throws Exception {
         List<String> unused = new ArrayList<>();
         try (var paths = Files.walk(Path.of("src", "main", "java"))) {
             for (Path path : (Iterable<Path>) paths.filter(p -> p.toString().endsWith(".java"))::iterator) {

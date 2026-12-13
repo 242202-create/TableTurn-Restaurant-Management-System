@@ -10,7 +10,7 @@ import static org.junit.Assert.fail;
  */
 public class OrderInvariantTest {
     @Test
-    public void readyTimeCannotPrecedeCreationTime() {
+    public void validateInvariants_readyBeforeCreation_throws() {
         Order order = validOrder();
         order.readyBy = order.createdAt - 1;
 

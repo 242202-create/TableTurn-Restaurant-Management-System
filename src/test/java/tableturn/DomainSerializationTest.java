@@ -8,7 +8,7 @@ import static org.junit.Assert.*;
 
 public class DomainSerializationTest {
     @Test
-    public void customerStorageRetainsCredentialsButPublicViewDoesNotExposeThem() {
+    public void customerStorage_publicView_hidesCredentials() {
         Customer customer = new Customer();
         customer.id = 12;
         customer.name = "Ayesha";
@@ -30,7 +30,7 @@ public class DomainSerializationTest {
     }
 
     @Test
-    public void orderItemRoundTripsAndCalculatesRoundedLineTotal() {
+    public void orderItem_roundTrip_keepsRoundedLineTotal() {
         OrderItem item = new OrderItem();
         item.itemId = 7;
         item.name = "Tea";
@@ -47,7 +47,7 @@ public class DomainSerializationTest {
     }
 
     @Test
-    public void orderStoragePreservesCheckoutAttemptAndMapsLegacyPaymentMethod() {
+    public void orderStorage_legacyPaymentMethod_isMapped() {
         Order order = new Order();
         order.id = 1001;
         order.customerId = 3;
@@ -71,7 +71,7 @@ public class DomainSerializationTest {
     }
 
     @Test
-    public void orderFromMapDefaultsMissingValuesAndAcceptsStoredItemLists() {
+    public void orderFromMap_missingValues_usesDefaults() {
         Map<String, Object> legacy = new LinkedHashMap<>();
         legacy.put("id", 1002.0);
         legacy.put("items", List.of(Map.of(

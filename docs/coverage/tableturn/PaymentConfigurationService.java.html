@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PaymentConfigurationService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">TableTurn</a> &gt; <a href="index.source.html" class="el_package">tableturn</a> &gt; <span class="el_source">PaymentConfigurationService.java</span></div><h1>PaymentConfigurationService.java</h1><pre class="source lang-java linenums">package tableturn;
+
+import java.net.URI;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Coordinates payment method and merchant configuration.
+ */
+final class PaymentConfigurationService {
+    private final Store store;
+
+<span class="fc" id="L14">    PaymentConfigurationService(Store store) {</span>
+<span class="fc" id="L15">        this.store = store;</span>
+<span class="fc" id="L16">    }</span>
+
+    Map&lt;String, Object&gt; paymentMethods() {
+<span class="fc" id="L19">        Map&lt;String, Object&gt; result = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L20">        result.put(&quot;methods&quot;, store.paymentMethodRecords());</span>
+<span class="fc" id="L21">        Map&lt;String, Boolean&gt; configured = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L22" title="All 2 branches covered.">        for (String method : store.paymentMethodRecords().keySet()) {</span>
+<span class="fc" id="L23">            configured.put(method, paymentMethodConfigured(method));</span>
+<span class="fc" id="L24">        }</span>
+<span class="fc" id="L25">        result.put(&quot;configured&quot;, configured);</span>
+<span class="fc" id="L26">        return result;</span>
+    }
+
+    Map&lt;String, Object&gt; setPaymentMethod(
+            String method, boolean enabled, String actor) {
+<span class="fc" id="L31">        String normalized = method.toUpperCase(Locale.ROOT);</span>
+<span class="fc bfc" id="L32" title="All 2 branches covered.">        if (!store.paymentMethodRecords().containsKey(normalized)) {</span>
+<span class="fc" id="L33">            throw new ApiException(400, &quot;Unknown payment method&quot;);</span>
+        }
+<span class="pc bpc" id="L35" title="3 of 4 branches missed.">        if (&quot;CASH&quot;.equals(normalized) &amp;&amp; !enabled) {</span>
+<span class="nc" id="L36">            throw new ApiException(400,</span>
+                    &quot;Cash is the mandatory fallback payment method&quot;);
+        }
+<span class="pc bpc" id="L39" title="1 of 4 branches missed.">        if (enabled &amp;&amp; !paymentMethodConfigured(normalized)) {</span>
+<span class="fc" id="L40">            throw new ApiException(400,</span>
+                    &quot;Configure this payment method before enabling it&quot;);
+        }
+<span class="fc" id="L43">        store.paymentMethodRecords().put(normalized, enabled);</span>
+<span class="fc" id="L44">        store.auditForService(actor, &quot;PAYMENT_METHOD_UPDATED&quot;, normalized,</span>
+<span class="fc" id="L45">                Map.of(&quot;enabled&quot;, enabled));</span>
+<span class="fc" id="L46">        store.persistForService();</span>
+<span class="fc" id="L47">        return paymentMethods();</span>
+    }
+
+    boolean paymentMethodConfigured(String method) {
+<span class="fc bfc" id="L51" title="All 2 branches covered.">        if (&quot;CASH&quot;.equals(method)) {</span>
+<span class="fc" id="L52">            return true;</span>
+        }
+<span class="fc bfc" id="L54" title="All 4 branches covered.">        if (&quot;JAZZCASH&quot;.equals(method) || &quot;EASYPAISA&quot;.equals(method)) {</span>
+<span class="fc" id="L55">            return !store.cleanForService(</span>
+<span class="fc" id="L56">                    store.merchantValueForService(method + &quot;_ACCOUNT_NUMBER&quot;), 1)</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">                    .isEmpty();</span>
+        }
+<span class="pc bpc" id="L59" title="1 of 2 branches missed.">        if (isStripePaymentMethod(method)) {</span>
+<span class="fc" id="L60">            return stripePaymentConfigured();</span>
+        }
+<span class="nc" id="L62">        return false;</span>
+    }
+
+    Map&lt;String, Object&gt; merchantSettingsView() {
+<span class="fc" id="L66">        Map&lt;String, Object&gt; result = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L67">        result.put(&quot;environment&quot;,</span>
+<span class="fc" id="L68">                store.merchantSettingsForService().getOrDefault(</span>
+                        &quot;environment&quot;, &quot;sandbox&quot;));
+<span class="fc" id="L70">        String baseUrl = store.merchantValueForService(&quot;STRIPE_PUBLIC_BASE_URL&quot;);</span>
+<span class="fc" id="L71">        result.put(&quot;publicBaseUrl&quot;, baseUrl);</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        result.put(&quot;webhookUrl&quot;, baseUrl.isEmpty() ? &quot;&quot; : baseUrl.replaceAll(&quot;/+$&quot;, &quot;&quot;)</span>
+                + &quot;/api/payment/webhook&quot;
+<span class="pc bpc" id="L74" title="1 of 2 branches missed.">                + (store.isDefaultForService() ? &quot;&quot; : &quot;?r=&quot;</span>
+<span class="fc" id="L75">                        + java.net.URLEncoder.encode(store.slug,</span>
+                                java.nio.charset.StandardCharsets.UTF_8)));
+<span class="fc" id="L77">        result.put(&quot;jazzCashConfigured&quot;, configured(&quot;JAZZCASH&quot;));</span>
+<span class="fc" id="L78">        result.put(&quot;easyPaisaConfigured&quot;, configured(&quot;EASYPAISA&quot;));</span>
+<span class="fc" id="L79">        result.put(&quot;stripeSecretConfigured&quot;,</span>
+<span class="pc bpc" id="L80" title="1 of 2 branches missed.">                !store.merchantValueForService(&quot;STRIPE_SECRET_KEY&quot;).isEmpty());</span>
+<span class="fc" id="L81">        result.put(&quot;stripeWebhookConfigured&quot;,</span>
+<span class="pc bpc" id="L82" title="1 of 2 branches missed.">                !store.merchantValueForService(&quot;STRIPE_WEBHOOK_SECRET&quot;).isEmpty());</span>
+<span class="fc" id="L83">        result.put(&quot;cardConfigured&quot;, paymentMethodConfigured(&quot;CREDIT_CARD&quot;));</span>
+<span class="fc" id="L84">        result.put(&quot;onlineConfigured&quot;, paymentMethodConfigured(&quot;ONLINE&quot;));</span>
+<span class="fc" id="L85">        result.put(&quot;stripeCurrency&quot;,</span>
+<span class="fc" id="L86">                store.merchantValueForService(&quot;STRIPE_CURRENCY&quot;));</span>
+<span class="fc" id="L87">        result.put(&quot;credentialsStoredServerSide&quot;, true);</span>
+<span class="fc" id="L88">        copyMerchantValue(result, &quot;jazzCashAccountName&quot;, &quot;JAZZCASH_ACCOUNT_NAME&quot;);</span>
+<span class="fc" id="L89">        copyMerchantValue(result, &quot;jazzCashAccountNumber&quot;, &quot;JAZZCASH_ACCOUNT_NUMBER&quot;);</span>
+<span class="fc" id="L90">        copyMerchantValue(result, &quot;jazzCashInstructions&quot;, &quot;JAZZCASH_INSTRUCTIONS&quot;);</span>
+<span class="fc" id="L91">        copyMerchantValue(result, &quot;easyPaisaAccountName&quot;, &quot;EASYPAISA_ACCOUNT_NAME&quot;);</span>
+<span class="fc" id="L92">        copyMerchantValue(result, &quot;easyPaisaAccountNumber&quot;, &quot;EASYPAISA_ACCOUNT_NUMBER&quot;);</span>
+<span class="fc" id="L93">        copyMerchantValue(result, &quot;easyPaisaInstructions&quot;, &quot;EASYPAISA_INSTRUCTIONS&quot;);</span>
+<span class="fc" id="L94">        return result;</span>
+    }
+
+    Map&lt;String, Object&gt; updateMerchantSettings(
+            Map&lt;String, Object&gt; input, String actor) {
+<span class="fc bfc" id="L99" title="All 2 branches covered.">        for (String key : new String[]{&quot;STRIPE_SECRET_KEY&quot;, &quot;STRIPE_WEBHOOK_SECRET&quot;}) {</span>
+<span class="fc" id="L100">            String value = store.cleanForService(input.get(key), 300);</span>
+<span class="pc bpc" id="L101" title="1 of 2 branches missed.">            if (!value.isEmpty()) {</span>
+<span class="nc" id="L102">                store.merchantSettingsForService().put(key, value);</span>
+            }
+        }
+<span class="fc bfc" id="L105" title="All 2 branches covered.">        for (String key : new String[]{</span>
+                &quot;JAZZCASH_ACCOUNT_NAME&quot;, &quot;JAZZCASH_ACCOUNT_NUMBER&quot;,
+                &quot;JAZZCASH_INSTRUCTIONS&quot;, &quot;EASYPAISA_ACCOUNT_NAME&quot;,
+                &quot;EASYPAISA_ACCOUNT_NUMBER&quot;, &quot;EASYPAISA_INSTRUCTIONS&quot;}) {
+<span class="fc bfc" id="L109" title="All 2 branches covered.">            if (input.containsKey(key)) {</span>
+<span class="fc" id="L110">                store.merchantSettingsForService().put(key,</span>
+<span class="fc" id="L111">                        store.cleanForService(input.get(key), 200));</span>
+            }
+        }
+<span class="pc bpc" id="L114" title="1 of 2 branches missed.">        if (input.containsKey(&quot;environment&quot;)) {</span>
+<span class="nc" id="L115">            store.merchantSettingsForService().put(&quot;environment&quot;,</span>
+<span class="nc" id="L116">                    store.cleanForService(input.get(&quot;environment&quot;), 20));</span>
+        }
+<span class="fc bfc" id="L118" title="All 2 branches covered.">        if (input.containsKey(&quot;STRIPE_PUBLIC_BASE_URL&quot;)) {</span>
+<span class="fc" id="L119">            String base = store.cleanForService(</span>
+<span class="fc" id="L120">                    input.get(&quot;STRIPE_PUBLIC_BASE_URL&quot;), 300);</span>
+<span class="fc" id="L121">            validateBaseUrl(base);</span>
+<span class="fc" id="L122">            store.merchantSettingsForService().put(</span>
+<span class="fc" id="L123">                    &quot;STRIPE_PUBLIC_BASE_URL&quot;, base.replaceAll(&quot;/+$&quot;, &quot;&quot;));</span>
+        }
+<span class="fc bfc" id="L125" title="All 2 branches covered.">        if (input.containsKey(&quot;STRIPE_CURRENCY&quot;)) {</span>
+<span class="fc" id="L126">            String code = store.cleanForService(</span>
+<span class="fc" id="L127">                    input.get(&quot;STRIPE_CURRENCY&quot;), 3).toLowerCase(Locale.ROOT);</span>
+<span class="fc bfc" id="L128" title="All 2 branches covered.">            if (!code.matches(&quot;[a-z]{3}&quot;)) {</span>
+<span class="fc" id="L129">                throw new ApiException(400,</span>
+                        &quot;Stripe currency must be a 3-letter ISO currency code&quot;);
+            }
+<span class="fc" id="L132">            store.merchantSettingsForService().put(&quot;STRIPE_CURRENCY&quot;, code);</span>
+        }
+<span class="fc" id="L134">        store.auditForService(actor, &quot;MERCHANT_SETTINGS_UPDATED&quot;,</span>
+<span class="fc" id="L135">                &quot;MERCHANT&quot;, Map.of(&quot;changed&quot;, true));</span>
+<span class="fc" id="L136">        store.persistForService();</span>
+<span class="fc" id="L137">        return merchantSettingsView();</span>
+    }
+
+    private boolean configured(String method) {
+<span class="fc" id="L141">        return !store.cleanForService(</span>
+<span class="fc" id="L142">                store.merchantValueForService(method + &quot;_ACCOUNT_NUMBER&quot;), 1)</span>
+<span class="fc bfc" id="L143" title="All 2 branches covered.">                .isEmpty();</span>
+    }
+
+    private boolean stripePaymentConfigured() {
+<span class="pc bpc" id="L147" title="1 of 2 branches missed.">        return !store.merchantValueForService(&quot;STRIPE_SECRET_KEY&quot;).isEmpty()</span>
+<span class="nc bnc" id="L148" title="All 2 branches missed.">                &amp;&amp; !store.merchantValueForService(&quot;STRIPE_WEBHOOK_SECRET&quot;).isEmpty()</span>
+<span class="nc bnc" id="L149" title="All 2 branches missed.">                &amp;&amp; !store.merchantValueForService(&quot;STRIPE_PUBLIC_BASE_URL&quot;).isEmpty()</span>
+<span class="nc" id="L150">                &amp;&amp; store.merchantValueForService(&quot;STRIPE_CURRENCY&quot;)</span>
+<span class="pc bnc" id="L151" title="All 2 branches missed.">                        .matches(&quot;(?i)[a-z]{3}&quot;);</span>
+    }
+
+    private static boolean isStripePaymentMethod(String method) {
+<span class="fc bfc" id="L155" title="All 2 branches covered.">        return &quot;DEBIT_CARD&quot;.equals(method)</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">                || &quot;CREDIT_CARD&quot;.equals(method)</span>
+<span class="pc bpc" id="L157" title="1 of 2 branches missed.">                || &quot;ONLINE&quot;.equals(method);</span>
+    }
+
+    private void copyMerchantValue(
+            Map&lt;String, Object&gt; result, String resultKey, String merchantKey) {
+<span class="fc" id="L162">        result.put(resultKey, store.merchantValueForService(merchantKey));</span>
+<span class="fc" id="L163">    }</span>
+
+    private static void validateBaseUrl(String base) {
+<span class="pc bpc" id="L166" title="1 of 2 branches missed.">        if (base.isEmpty()) {</span>
+<span class="nc" id="L167">            return;</span>
+        }
+        try {
+<span class="fc" id="L170">            URI uri = URI.create(base);</span>
+<span class="pc bpc" id="L171" title="1 of 4 branches missed.">            if (!&quot;https&quot;.equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null</span>
+<span class="pc bpc" id="L172" title="2 of 4 branches missed.">                    || uri.getRawUserInfo() != null || uri.getRawQuery() != null</span>
+<span class="pc bpc" id="L173" title="1 of 2 branches missed.">                    || uri.getRawFragment() != null</span>
+<span class="pc bpc" id="L174" title="2 of 4 branches missed.">                    || (uri.getRawPath() != null &amp;&amp; !uri.getRawPath().isEmpty()</span>
+<span class="nc bnc" id="L175" title="All 2 branches missed.">                            &amp;&amp; !uri.getRawPath().equals(&quot;/&quot;))) {</span>
+<span class="fc" id="L176">                throw new ApiException(400,</span>
+                        &quot;Public website URL must be an HTTPS site origin &quot;
+                                + &quot;without query or fragment&quot;);
+            }
+<span class="nc" id="L180">        } catch (IllegalArgumentException exception) {</span>
+<span class="nc" id="L181">            throw new ApiException(400, &quot;Public website URL is invalid&quot;);</span>
+<span class="fc" id="L182">        }</span>
+<span class="fc" id="L183">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.0000</span></div></body></html>

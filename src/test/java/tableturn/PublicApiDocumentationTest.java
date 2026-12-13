@@ -20,7 +20,7 @@ public class PublicApiDocumentationTest {
                     + "[A-Za-z0-9_<>, ?\\[\\]]+\\s+[A-Za-z0-9_]+\\s*\\([^;]*\\)\\s*\\{");
 
     @Test
-    public void everyPublicMethodHasJavadoc() throws Exception {
+    public void publicMethods_allSources_haveJavadoc() throws Exception {
         Path sourceRoot = Path.of("src", "main", "java", "tableturn");
         List<String> missing = new ArrayList<>();
         try (var paths = Files.list(sourceRoot)) {

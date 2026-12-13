@@ -7,7 +7,7 @@ import static org.junit.Assert.*;
 
 public class MenuItemTest {
     @Test
-    public void fromMapPreservesServerFields() {
+    public void fromMap_serverFields_preservesThem() {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("id", 7.0);
         map.put("name", "Pizza");
@@ -24,7 +24,7 @@ public class MenuItemTest {
     }
 
     @Test
-    public void missingAvailableDefaultsToAvailable() {
+    public void fromMap_missingAvailable_defaultsToTrue() {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("id", 1.0);
         map.put("name", "Tea");
@@ -33,7 +33,7 @@ public class MenuItemTest {
     }
 
     @Test
-    public void imageVersionRemainsNonNegativeForMinimumIntegerHash() {
+    public void imageVersion_minimumIntegerHash_staysNonNegative() {
         MenuItem item = new MenuItem();
         item.image = "polygenelubricants";
 

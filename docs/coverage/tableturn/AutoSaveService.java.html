@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AutoSaveService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">TableTurn</a> &gt; <a href="index.source.html" class="el_package">tableturn</a> &gt; <span class="el_source">AutoSaveService.java</span></div><h1>AutoSaveService.java</h1><pre class="source lang-java linenums">package tableturn;
+
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+/**
+ * Runs periodic persistence flushes on a daemon background thread.
+ */
+final class AutoSaveService implements AutoCloseable {
+<span class="fc" id="L13">    private static final Logger LOGGER = Logger.getLogger(AutoSaveService.class.getName());</span>
+    private static final long INITIAL_DELAY_SECONDS = 30;
+    private static final long INTERVAL_SECONDS = 30;
+
+    private final Runnable saveOperation;
+    private final long initialDelaySeconds;
+    private final long intervalSeconds;
+    private ScheduledExecutorService executor;
+
+    /**
+     * Creates an autosave service.
+     *
+     * @param saveOperation synchronized persistence operation
+     */
+    AutoSaveService(Runnable saveOperation) {
+<span class="fc" id="L28">        this(saveOperation, INITIAL_DELAY_SECONDS, INTERVAL_SECONDS);</span>
+<span class="fc" id="L29">    }</span>
+
+<span class="fc" id="L31">    AutoSaveService(Runnable saveOperation, long initialDelaySeconds, long intervalSeconds) {</span>
+<span class="fc" id="L32">        this.saveOperation = saveOperation;</span>
+<span class="fc" id="L33">        this.initialDelaySeconds = initialDelaySeconds;</span>
+<span class="fc" id="L34">        this.intervalSeconds = intervalSeconds;</span>
+<span class="fc" id="L35">    }</span>
+
+    /**
+     * Starts periodic autosave once.
+     */
+    synchronized void start() {
+<span class="pc bpc" id="L41" title="1 of 4 branches missed.">        if (executor != null &amp;&amp; !executor.isShutdown()) {</span>
+<span class="fc" id="L42">            return;</span>
+        }
+<span class="fc" id="L44">        executor = Executors.newSingleThreadScheduledExecutor(runnable -&gt; {</span>
+<span class="fc" id="L45">            Thread thread = new Thread(runnable, &quot;tableturn-autosave&quot;);</span>
+<span class="fc" id="L46">            thread.setDaemon(true);</span>
+<span class="fc" id="L47">            return thread;</span>
+        });
+<span class="fc" id="L49">        executor.scheduleWithFixedDelay(this::flush, initialDelaySeconds,</span>
+                intervalSeconds, TimeUnit.SECONDS);
+<span class="fc" id="L51">    }</span>
+
+    /**
+     * Stops periodic autosave and waits briefly for an in-flight flush.
+     */
+    @Override
+    public synchronized void close() {
+<span class="pc bpc" id="L58" title="1 of 2 branches missed.">        if (executor == null) {</span>
+<span class="nc" id="L59">            return;</span>
+        }
+<span class="fc" id="L61">        executor.shutdown();</span>
+        try {
+<span class="pc bpc" id="L63" title="1 of 2 branches missed.">            if (!executor.awaitTermination(5, TimeUnit.SECONDS)) {</span>
+<span class="nc" id="L64">                executor.shutdownNow();</span>
+            }
+<span class="nc" id="L66">        } catch (InterruptedException exception) {</span>
+<span class="nc" id="L67">            Thread.currentThread().interrupt();</span>
+<span class="nc" id="L68">            executor.shutdownNow();</span>
+<span class="fc" id="L69">        }</span>
+<span class="fc" id="L70">        executor = null;</span>
+<span class="fc" id="L71">    }</span>
+
+    private void flush() {
+        try {
+<span class="fc" id="L75">            saveOperation.run();</span>
+<span class="nc" id="L76">        } catch (RuntimeException exception) {</span>
+<span class="nc" id="L77">            LOGGER.log(Level.SEVERE, &quot;Background autosave failed&quot;, exception);</span>
+<span class="fc" id="L78">        }</span>
+<span class="fc" id="L79">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.0000</span></div></body></html>

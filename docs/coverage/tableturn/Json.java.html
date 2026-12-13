@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Json.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">TableTurn</a> &gt; <a href="index.source.html" class="el_package">tableturn</a> &gt; <span class="el_source">Json.java</span></div><h1>Json.java</h1><pre class="source lang-java linenums">package tableturn;
+
+import java.util.*;
+
+/** Tiny JSON parser/writer (no external libraries needed). */
+public final class Json {
+    private Json() {}
+
+    /**
+     * Parses one complete JSON value.
+     *
+     * @param s JSON text
+     * @return parsed Java value
+     * @throws IllegalArgumentException when the text is malformed or has trailing data
+     */
+    public static Object parse(String s) {
+<span class="fc" id="L17">        P p = new P(s);</span>
+<span class="fc" id="L18">        Object v = p.value();</span>
+<span class="fc" id="L19">        p.ws();</span>
+<span class="pc bpc" id="L20" title="1 of 2 branches missed.">        if (p.i != s.length()) throw new IllegalArgumentException(&quot;Extra data&quot;);</span>
+<span class="fc" id="L21">        return v;</span>
+    }
+
+    // ---------- helpers to read values safely ----------
+    /**
+     * Converts a value to text, using an empty string for {@code null}.
+     *
+     * @param o value to convert
+     * @return text representation
+     */
+<span class="fc bfc" id="L31" title="All 2 branches covered.">    public static String s(Object o) { return o == null ? &quot;&quot; : o.toString(); }</span>
+
+    /**
+     * Converts a value to a finite number or returns NaN when conversion fails.
+     *
+     * @param o value to convert
+     * @return parsed finite number, or NaN if invalid
+     */
+    public static double n(Object o) {
+        double d;
+<span class="fc bfc" id="L41" title="All 2 branches covered.">        if (o instanceof Number) d = ((Number) o).doubleValue();</span>
+        else {
+<span class="fc" id="L43">            try { d = Double.parseDouble(s(o).trim()); } catch (Exception e) { return Double.NaN; }</span>
+        }
+<span class="pc bpc" id="L45" title="1 of 2 branches missed.">        return Double.isFinite(d) ? d : Double.NaN;</span>
+    }
+
+    /**
+     * Converts a number to a finite value, using zero for invalid input.
+     *
+     * @param o value to convert
+     * @return finite number or zero
+     */
+<span class="fc bfc" id="L54" title="All 2 branches covered.">    public static double n0(Object o) { double d = n(o); return Double.isNaN(d) ? 0 : d; }</span>
+
+    /**
+     * Converts booleans and textual &quot;true&quot; values to a boolean.
+     *
+     * @param o value to convert
+     * @return true only when the value is boolean true or textual &quot;true&quot;
+     */
+    public static boolean b(Object o) {
+<span class="pc bpc" id="L63" title="1 of 2 branches missed.">        return o instanceof Boolean ? (Boolean) o : &quot;true&quot;.equalsIgnoreCase(s(o));</span>
+    }
+
+    // ---------- parser ----------
+    private static final class P {
+        final String s; int i;
+<span class="fc" id="L69">        P(String s) { this.s = s; }</span>
+
+<span class="pc bpc" id="L71" title="1 of 4 branches missed.">        void ws() { while (i &lt; s.length() &amp;&amp; Character.isWhitespace(s.charAt(i))) i++; }</span>
+
+        Object value() {
+<span class="fc" id="L74">            ws();</span>
+<span class="fc" id="L75">            char c = s.charAt(i);</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">            if (c == '{') {</span>
+<span class="fc" id="L77">                i++;</span>
+<span class="fc" id="L78">                Map&lt;String, Object&gt; m = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L79">                ws();</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">                if (s.charAt(i) == '}') { i++; return m; }</span>
+                while (true) {
+<span class="fc" id="L82">                    ws();</span>
+<span class="fc" id="L83">                    String k = str();</span>
+<span class="fc" id="L84">                    ws();</span>
+<span class="pc bpc" id="L85" title="1 of 2 branches missed.">                    if (s.charAt(i++) != ':') throw new IllegalArgumentException(&quot;Expected :&quot;);</span>
+<span class="fc" id="L86">                    m.put(k, value());</span>
+<span class="fc" id="L87">                    ws();</span>
+<span class="fc" id="L88">                    char d = s.charAt(i++);</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">                    if (d == '}') break;</span>
+<span class="pc bpc" id="L90" title="1 of 2 branches missed.">                    if (d != ',') throw new IllegalArgumentException(&quot;Expected ,&quot;);</span>
+<span class="fc" id="L91">                }</span>
+<span class="fc" id="L92">                return m;</span>
+            }
+<span class="fc bfc" id="L94" title="All 2 branches covered.">            if (c == '[') {</span>
+<span class="fc" id="L95">                i++;</span>
+<span class="fc" id="L96">                List&lt;Object&gt; l = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L97">                ws();</span>
+<span class="fc bfc" id="L98" title="All 2 branches covered.">                if (s.charAt(i) == ']') { i++; return l; }</span>
+                while (true) {
+<span class="fc" id="L100">                    l.add(value());</span>
+<span class="fc" id="L101">                    ws();</span>
+<span class="fc" id="L102">                    char d = s.charAt(i++);</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">                    if (d == ']') break;</span>
+<span class="pc bpc" id="L104" title="1 of 2 branches missed.">                    if (d != ',') throw new IllegalArgumentException(&quot;Expected ,&quot;);</span>
+<span class="fc" id="L105">                }</span>
+<span class="fc" id="L106">                return l;</span>
+            }
+<span class="fc bfc" id="L108" title="All 2 branches covered.">            if (c == '&quot;') return str();</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">            if (s.startsWith(&quot;true&quot;, i)) { i += 4; return Boolean.TRUE; }</span>
+<span class="fc bfc" id="L110" title="All 2 branches covered.">            if (s.startsWith(&quot;false&quot;, i)) { i += 5; return Boolean.FALSE; }</span>
+<span class="pc bpc" id="L111" title="1 of 2 branches missed.">            if (s.startsWith(&quot;null&quot;, i)) { i += 4; return null; }</span>
+<span class="fc" id="L112">            int st = i;</span>
+<span class="pc bpc" id="L113" title="1 of 4 branches missed.">            while (i &lt; s.length() &amp;&amp; &quot;+-0123456789.eE&quot;.indexOf(s.charAt(i)) &gt;= 0) i++;</span>
+<span class="fc bfc" id="L114" title="All 2 branches covered.">            if (st == i) throw new IllegalArgumentException(&quot;Bad JSON&quot;);</span>
+<span class="fc" id="L115">            return Double.parseDouble(s.substring(st, i));</span>
+        }
+
+        String str() {
+<span class="pc bpc" id="L119" title="1 of 2 branches missed.">            if (s.charAt(i) != '&quot;') throw new IllegalArgumentException(&quot;Expected string&quot;);</span>
+<span class="fc" id="L120">            i++;</span>
+<span class="fc" id="L121">            StringBuilder b = new StringBuilder();</span>
+            while (true) {
+<span class="fc" id="L123">                char c = s.charAt(i++);</span>
+<span class="fc bfc" id="L124" title="All 2 branches covered.">                if (c == '&quot;') break;</span>
+<span class="fc bfc" id="L125" title="All 2 branches covered.">                if (c == '\\') {</span>
+<span class="fc" id="L126">                    char e = s.charAt(i++);</span>
+<span class="pc bpc" id="L127" title="6 of 7 branches missed.">                    switch (e) {</span>
+<span class="nc" id="L128">                        case 'n': b.append('\n'); break;</span>
+<span class="nc" id="L129">                        case 't': b.append('\t'); break;</span>
+<span class="nc" id="L130">                        case 'r': b.append('\r'); break;</span>
+<span class="nc" id="L131">                        case 'b': b.append('\b'); break;</span>
+<span class="nc" id="L132">                        case 'f': b.append('\f'); break;</span>
+<span class="nc" id="L133">                        case 'u': b.append((char) Integer.parseInt(s.substring(i, i + 4), 16)); i += 4; break;</span>
+<span class="fc" id="L134">                        default: b.append(e);</span>
+                    }
+<span class="fc" id="L136">                } else b.append(c);</span>
+<span class="fc" id="L137">            }</span>
+<span class="fc" id="L138">            return b.toString();</span>
+        }
+    }
+
+    // ---------- writer ----------
+    /**
+     * Encodes supported Java values as JSON.
+     *
+     * @param o value to encode
+     * @return JSON text
+     */
+    public static String stringify(Object o) {
+<span class="fc" id="L150">        StringBuilder b = new StringBuilder();</span>
+<span class="fc" id="L151">        w(o, b);</span>
+<span class="fc" id="L152">        return b.toString();</span>
+    }
+
+    private static void w(Object o, StringBuilder b) {
+<span class="pc bpc" id="L156" title="1 of 2 branches missed.">        if (o == null) b.append(&quot;null&quot;);</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">        else if (o instanceof String) q((String) o, b);</span>
+<span class="fc bfc" id="L158" title="All 2 branches covered.">        else if (o instanceof Boolean) b.append(o);</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">        else if (o instanceof Number) {</span>
+<span class="fc" id="L160">            double d = ((Number) o).doubleValue();</span>
+<span class="pc bpc" id="L161" title="1 of 4 branches missed.">            if (d == Math.rint(d) &amp;&amp; Math.abs(d) &lt; 1e15) b.append((long) d); else b.append(d);</span>
+<span class="fc bfc" id="L162" title="All 2 branches covered.">        } else if (o instanceof Map) {</span>
+<span class="fc" id="L163">            b.append('{');</span>
+<span class="fc" id="L164">            boolean f = true;</span>
+<span class="fc bfc" id="L165" title="All 2 branches covered.">            for (Map.Entry&lt;?, ?&gt; e : ((Map&lt;?, ?&gt;) o).entrySet()) {</span>
+<span class="fc bfc" id="L166" title="All 2 branches covered.">                if (!f) b.append(',');</span>
+<span class="fc" id="L167">                f = false;</span>
+<span class="fc" id="L168">                q(String.valueOf(e.getKey()), b);</span>
+<span class="fc" id="L169">                b.append(':');</span>
+<span class="fc" id="L170">                w(e.getValue(), b);</span>
+<span class="fc" id="L171">            }</span>
+<span class="fc" id="L172">            b.append('}');</span>
+<span class="pc bpc" id="L173" title="1 of 2 branches missed.">        } else if (o instanceof Collection) {</span>
+<span class="fc" id="L174">            b.append('[');</span>
+<span class="fc" id="L175">            boolean f = true;</span>
+<span class="fc bfc" id="L176" title="All 2 branches covered.">            for (Object x : (Collection&lt;?&gt;) o) {</span>
+<span class="fc bfc" id="L177" title="All 2 branches covered.">                if (!f) b.append(',');</span>
+<span class="fc" id="L178">                f = false;</span>
+<span class="fc" id="L179">                w(x, b);</span>
+<span class="fc" id="L180">            }</span>
+<span class="fc" id="L181">            b.append(']');</span>
+<span class="pc" id="L182">        } else q(o.toString(), b);</span>
+<span class="fc" id="L183">    }</span>
+
+    private static void q(String s, StringBuilder b) {
+<span class="fc" id="L186">        b.append('&quot;');</span>
+<span class="fc bfc" id="L187" title="All 2 branches covered.">        for (char c : s.toCharArray()) {</span>
+<span class="pc bpc" id="L188" title="4 of 6 branches missed.">            switch (c) {</span>
+<span class="fc" id="L189">                case '&quot;': b.append(&quot;\\\&quot;&quot;); break;</span>
+<span class="nc" id="L190">                case '\\': b.append(&quot;\\\\&quot;); break;</span>
+<span class="nc" id="L191">                case '\n': b.append(&quot;\\n&quot;); break;</span>
+<span class="nc" id="L192">                case '\r': b.append(&quot;\\r&quot;); break;</span>
+<span class="nc" id="L193">                case '\t': b.append(&quot;\\t&quot;); break;</span>
+                default:
+<span class="pc bpc" id="L195" title="1 of 2 branches missed.">                    if (c &lt; 0x20) b.append(String.format(&quot;\\u%04x&quot;, (int) c)); else b.append(c);</span>
+            }
+        }
+<span class="fc" id="L198">        b.append('&quot;');</span>
+<span class="fc" id="L199">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.0000</span></div></body></html>

@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>StaffSwingApp.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">TableTurn</a> &gt; <a href="index.source.html" class="el_package">tableturn</a> &gt; <span class="el_source">StaffSwingApp.java</span></div><h1>StaffSwingApp.java</h1><pre class="source lang-java linenums">package tableturn;
+
+import javax.swing.*;
+import java.awt.*;
+import java.util.List;
+
+/** Small Java Swing staff dashboard that delegates business operations to Store. */
+public final class StaffSwingApp extends JFrame {
+<span class="nc" id="L9">    private final DefaultListModel&lt;String&gt; orderModel = new DefaultListModel&lt;&gt;();</span>
+<span class="nc" id="L10">    private final JList&lt;String&gt; orderList = new JList&lt;&gt;(orderModel);</span>
+<span class="nc" id="L11">    private final Store store = Store.I;</span>
+    private Store.Session session;
+
+    /** Creates and displays the TableTurn Java Swing staff screen. */
+    public StaffSwingApp() {
+<span class="nc" id="L16">        super(&quot;TableTurn - Java Swing Staff Dashboard&quot;);</span>
+<span class="nc" id="L17">        setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);</span>
+<span class="nc" id="L18">        setSize(760, 480);</span>
+<span class="nc" id="L19">        setLocationRelativeTo(null);</span>
+<span class="nc" id="L20">        setLayout(new BorderLayout(8, 8));</span>
+<span class="nc" id="L21">        add(createToolbar(), BorderLayout.NORTH);</span>
+<span class="nc" id="L22">        add(new JScrollPane(orderList), BorderLayout.CENTER);</span>
+<span class="nc" id="L23">        add(createActions(), BorderLayout.SOUTH);</span>
+<span class="nc" id="L24">        refreshOrders();</span>
+<span class="nc" id="L25">    }</span>
+
+    private JPanel createToolbar() {
+<span class="nc" id="L28">        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT));</span>
+<span class="nc" id="L29">        JTextField username = new JTextField(&quot;admin&quot;, 12);</span>
+<span class="nc" id="L30">        JPasswordField password = new JPasswordField(12);</span>
+<span class="nc" id="L31">        JButton login = new JButton(&quot;Staff Login&quot;);</span>
+<span class="nc" id="L32">        login.addActionListener(event -&gt; login(username.getText(), new String(password.getPassword())));</span>
+<span class="nc" id="L33">        panel.add(new JLabel(&quot;Username:&quot;));</span>
+<span class="nc" id="L34">        panel.add(username);</span>
+<span class="nc" id="L35">        panel.add(new JLabel(&quot;Password:&quot;));</span>
+<span class="nc" id="L36">        panel.add(password);</span>
+<span class="nc" id="L37">        panel.add(login);</span>
+<span class="nc" id="L38">        return panel;</span>
+    }
+
+    private JPanel createActions() {
+<span class="nc" id="L42">        JPanel panel = new JPanel(new FlowLayout(FlowLayout.RIGHT));</span>
+<span class="nc" id="L43">        JButton refresh = new JButton(&quot;Refresh&quot;);</span>
+<span class="nc" id="L44">        JButton preparing = new JButton(&quot;Set PREPARING&quot;);</span>
+<span class="nc" id="L45">        JButton ready = new JButton(&quot;Set READY&quot;);</span>
+<span class="nc" id="L46">        refresh.addActionListener(event -&gt; refreshOrders());</span>
+<span class="nc" id="L47">        preparing.addActionListener(event -&gt; moveSelected(&quot;PREPARING&quot;));</span>
+<span class="nc" id="L48">        ready.addActionListener(event -&gt; moveSelected(&quot;READY&quot;));</span>
+<span class="nc" id="L49">        panel.add(refresh);</span>
+<span class="nc" id="L50">        panel.add(preparing);</span>
+<span class="nc" id="L51">        panel.add(ready);</span>
+<span class="nc" id="L52">        return panel;</span>
+    }
+
+    private void login(String username, String password) {
+        try {
+<span class="nc" id="L57">            var result = store.login(username.trim(), password, &quot;127.0.0.1&quot;);</span>
+<span class="nc" id="L58">            String token = String.valueOf(result.get(&quot;token&quot;));</span>
+<span class="nc" id="L59">            session = store.session(token);</span>
+<span class="nc" id="L60">            JOptionPane.showMessageDialog(this, &quot;Login successful&quot;);</span>
+<span class="nc" id="L61">            refreshOrders();</span>
+<span class="nc" id="L62">        } catch (ApiException e) {</span>
+<span class="nc" id="L63">            JOptionPane.showMessageDialog(this, e.getMessage(), &quot;Login failed&quot;, JOptionPane.ERROR_MESSAGE);</span>
+<span class="nc" id="L64">        }</span>
+<span class="nc" id="L65">    }</span>
+
+    private void refreshOrders() {
+<span class="nc" id="L68">        orderModel.clear();</span>
+<span class="nc bnc" id="L69" title="All 2 branches missed.">        if (session == null) {</span>
+<span class="nc" id="L70">            orderModel.addElement(&quot;Login required&quot;);</span>
+<span class="nc" id="L71">            return;</span>
+        }
+<span class="nc" id="L73">        List&lt;Object&gt; orders = store.staffOrders();</span>
+<span class="nc bnc" id="L74" title="All 2 branches missed.">        for (Object object : orders) {</span>
+<span class="nc bnc" id="L75" title="All 2 branches missed.">            if (object instanceof java.util.Map) {</span>
+<span class="nc" id="L76">                java.util.Map&lt;?, ?&gt; order = (java.util.Map&lt;?, ?&gt;) object;</span>
+<span class="nc" id="L77">                orderModel.addElement(&quot;#&quot; + order.get(&quot;id&quot;) + &quot; | &quot; + order.get(&quot;status&quot;)</span>
+<span class="nc" id="L78">                        + &quot; | &quot; + order.get(&quot;paymentStatus&quot;) + &quot; | &quot; + order.get(&quot;customerName&quot;));</span>
+            }
+<span class="nc" id="L80">        }</span>
+<span class="nc" id="L81">    }</span>
+
+    private void moveSelected(String nextStatus) {
+<span class="nc bnc" id="L84" title="All 2 branches missed.">        if (session == null) {</span>
+<span class="nc" id="L85">            JOptionPane.showMessageDialog(this, &quot;Login first&quot;);</span>
+<span class="nc" id="L86">            return;</span>
+        }
+<span class="nc" id="L88">        int index = orderList.getSelectedIndex();</span>
+<span class="nc bnc" id="L89" title="All 2 branches missed.">        if (index &lt; 0) {</span>
+<span class="nc" id="L90">            JOptionPane.showMessageDialog(this, &quot;Select an order&quot;);</span>
+<span class="nc" id="L91">            return;</span>
+        }
+<span class="nc" id="L93">        String selected = orderModel.get(index);</span>
+<span class="nc" id="L94">        int hash = selected.indexOf(&quot; &quot;);</span>
+<span class="nc bnc" id="L95" title="All 4 branches missed.">        if (hash &lt; 1 || !selected.startsWith(&quot;#&quot;)) return;</span>
+<span class="nc" id="L96">        int id = Integer.parseInt(selected.substring(1, hash));</span>
+        try {
+<span class="nc" id="L98">            store.setStatus(id, nextStatus, session.role());</span>
+<span class="nc" id="L99">            refreshOrders();</span>
+<span class="nc" id="L100">        } catch (ApiException e) {</span>
+<span class="nc" id="L101">            JOptionPane.showMessageDialog(this, e.getMessage(), &quot;Status update failed&quot;,</span>
+                    JOptionPane.ERROR_MESSAGE);
+<span class="nc" id="L103">        }</span>
+<span class="nc" id="L104">    }</span>
+
+    /** Starts the Swing staff dashboard. */
+    public static void main(String[] args) {
+<span class="nc" id="L108">        Store.I.load();</span>
+<span class="nc" id="L109">        SwingUtilities.invokeLater(() -&gt; new StaffSwingApp().setVisible(true));</span>
+<span class="nc" id="L110">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

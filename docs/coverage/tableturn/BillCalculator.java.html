@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BillCalculator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">TableTurn</a> &gt; <a href="index.source.html" class="el_package">tableturn</a> &gt; <span class="el_source">BillCalculator.java</span></div><h1>BillCalculator.java</h1><pre class="source lang-java linenums">package tableturn;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+
+/** Calculates server-side order subtotal, tax and total values.
+*
+* &lt;p&gt;Invariant: the tax percentage is finite and in the inclusive range 0-100.
+* Postcondition: every returned bill value is finite and total equals subtotal
+* plus tax after two-decimal half-up rounding.&lt;/p&gt; */
+public final class BillCalculator {
+    private final double taxPercent;
+
+    /**
+     * Creates a bill calculator for an order tax rate.
+     *
+     * @param taxPercent tax percentage; must be from zero through 100
+     * @throws ValidationException when the tax percentage is non-finite or out of range
+     */
+<span class="fc" id="L20">    public BillCalculator(double taxPercent) {</span>
+<span class="pc bpc" id="L21" title="3 of 6 branches missed.">        if (!Double.isFinite(taxPercent) || taxPercent &lt; 0 || taxPercent &gt; 100)</span>
+<span class="nc" id="L22">            throw new ValidationException(&quot;Tax percentage must be from 0 to 100&quot;);</span>
+<span class="fc" id="L23">        this.taxPercent = taxPercent;</span>
+<span class="fc" id="L24">    }</span>
+
+    /**
+     * Calculates one bill from a unit price and quantity.
+     *
+     * @param unitPrice unit price
+     * @param quantity quantity from 1 through 50
+     * @return subtotal, tax and total, each rounded half-up to two decimal places
+     * @throws ValidationException when the price is negative/non-finite or quantity is outside 1-50
+     */
+    public Bill calculate(double unitPrice, int quantity) {
+        // Precondition checks are intentionally performed before any calculation.
+<span class="fc bfc" id="L36" title="All 4 branches covered.">        if (!Double.isFinite(unitPrice) || unitPrice &lt; 0)</span>
+<span class="fc" id="L37">            throw new ValidationException(&quot;Price must be a finite non-negative value&quot;);</span>
+<span class="pc bpc" id="L38" title="1 of 4 branches missed.">        if (quantity &lt; 1 || quantity &gt; 50)</span>
+<span class="fc" id="L39">            throw new ValidationException(&quot;Quantity must be from 1 to 50&quot;);</span>
+<span class="fc" id="L40">        BigDecimal subtotal = Money.product(unitPrice, quantity);</span>
+<span class="fc" id="L41">        BigDecimal tax = subtotal.multiply(BigDecimal.valueOf(taxPercent))</span>
+<span class="fc" id="L42">                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);</span>
+<span class="fc" id="L43">        Bill bill = new Bill(subtotal.doubleValue(), tax.doubleValue(), subtotal.add(tax).doubleValue());</span>
+<span class="pc bpc" id="L44" title="2 of 4 branches missed.">        if (!Double.isFinite(bill.subtotal()) || !Double.isFinite(bill.tax())</span>
+<span class="pc bpc" id="L45" title="2 of 4 branches missed.">                || !Double.isFinite(bill.total()) || bill.total() &lt; bill.subtotal())</span>
+<span class="nc" id="L46">            throw new ValidationException(&quot;Calculated bill violates its invariant&quot;);</span>
+<span class="fc" id="L47">        return bill;</span>
+    }
+
+    /** Immutable server-calculated bill values. */
+<span class="fc" id="L51">    public record Bill(double subtotal, double tax, double total) {}</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.0000</span></div></body></html>

@@ -201,3 +201,23 @@ Dockerfile, render.yaml, HOSTING.md     online hosting
 - For new, empty local installations, the Chaudhary Sweets & Bakers pizza pamphlet and its 57 size/price variants are automatically seeded. The QR poster in `menu-qr.html` opens `/` in Parcel mode, while customers can also select Dine-in from this menu.
 - Each pizza size is a separate orderable item (for example, `Malai Boti (Medium)`). Add, quantity, and cart calculations use that size's price. Special, Square Special, and Traditional Pizza prices follow the pamphlet. Bihari Kabab square-size rates include the extra charges shown in the pamphlet.
 - The default image is seeded from `web/chaudhary-pizza-menu.png`. Existing restaurant data is not overwritten. To replace it, update the menu and settings under Admin > Menu and Settings.
+
+## Team members
+- Aryan Ahmed (242239)
+- Muhammad Usman (242202)
+- Muhammad Daim Rasheed (242197)
+- Muhammad Hamad Rafique (242227)
+
+Documents are in `docs/`.
+
+## Data file format
+Data is saved as one JSON object in `data/tableturn.json` (other restaurants: `data/restaurants/<name>/tableturn.json`). It is written to a temporary file first and then moved over the old file.
+
+| Key | Content |
+|---|---|
+| restaurantName, tables, taxPercent, currency, prepMinutes | Restaurant settings |
+| menu | Items: id, name, price, category, availability |
+| orders | Items, type, table, status, payment status and totals |
+| customers, staff | Accounts with hashed passwords |
+| refunds, feedback, conversations, auditLogs | Records of each feature |
+| nextMenuId, nextOrderId, nextCustomerId | Next numbers to assign |

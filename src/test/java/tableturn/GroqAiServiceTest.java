@@ -22,7 +22,7 @@ import static org.junit.Assert.fail;
  */
 public class GroqAiServiceTest {
     @Test
-    public void emptyRestaurantFeedbackReturnsWithoutRequiringApiKey() {
+    public void summarizeFeedback_noFeedback_returnsWithoutApiKey() {
         Store store = new Store("insights-test",
                 Path.of("target", "test-data", "insights-test.json"), false);
         Map<String, Object> result = store.feedbackInsights();
@@ -31,7 +31,7 @@ public class GroqAiServiceTest {
     }
 
     @Test
-    public void sendsOnlyReviewTypeAndRatingToGroq() throws Exception {
+    public void summarizeFeedback_reviews_sendsOnlyTypeAndRating() throws Exception {
         AtomicReference<String> authorization = new AtomicReference<>();
         AtomicReference<String> requestBody = new AtomicReference<>();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -70,7 +70,7 @@ public class GroqAiServiceTest {
     }
 
     @Test
-    public void missingKeyFailsExplicitlyAndEmptyFeedbackDoesNotCallProvider() {
+    public void summarizeFeedback_missingKey_throwsWithoutCallingProvider() {
         GroqAiService service = new GroqAiService(HttpClient.newHttpClient(),
                 URI.create("http://127.0.0.1:1/chat"), "", "test-model");
         Map<String, Object> emptyResult = service.summarizeFeedback(List.of());
@@ -88,7 +88,7 @@ public class GroqAiServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    public void requestIsBoundedToThirtyReviewsAndFiveHundredCharactersEach() throws Exception {
+    public void summarizeFeedback_manyLongReviews_boundsRequest() throws Exception {
         AtomicReference<String> requestBody = new AtomicReference<>();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/chat", exchange -> {
@@ -121,7 +121,7 @@ public class GroqAiServiceTest {
     }
 
     @Test
-    public void providerFailureAndMalformedResponseAreMappedToGatewayErrors() throws Exception {
+    public void request_providerFailureOrBadResponse_mapsToGatewayError() throws Exception {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/chat", exchange -> {
             byte[] response = "{}".getBytes(StandardCharsets.UTF_8);
@@ -161,7 +161,7 @@ public class GroqAiServiceTest {
     }
 
     @Test
-    public void retiredModelErrorExplainsHowToResolveNotFoundResponse() throws Exception {
+    public void request_retiredModel_explainsNotFound() throws Exception {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/chat", exchange -> {
             byte[] response = "{\"error\":{\"message\":\"model retired\"}}"
@@ -186,7 +186,7 @@ public class GroqAiServiceTest {
     }
 
     @Test
-    public void menuDescriptionSuggestionSendsOnlyNameAndCategory() throws Exception {
+    public void suggestDescription_menuItem_sendsOnlyNameAndCategory() throws Exception {
         AtomicReference<String> requestBody = new AtomicReference<>();
         HttpServer server = newSuccessServer(requestBody, "Creamy soup with fresh vegetables.");
         try {
@@ -210,7 +210,7 @@ public class GroqAiServiceTest {
     }
 
     @Test
-    public void reportSummarySendsOnlyAggregateReportMetrics() throws Exception {
+    public void summarizeReport_metrics_sendsOnlyAggregates() throws Exception {
         AtomicReference<String> requestBody = new AtomicReference<>();
         HttpServer server = newSuccessServer(requestBody, "Sales were steady this week.");
         try {
@@ -230,7 +230,7 @@ public class GroqAiServiceTest {
     }
 
     @Test
-    public void chatDraftRedactsContactDetailsAndUsesOnlyRecentMessages() throws Exception {
+    public void draftReply_contactDetails_redactsAndLimitsMessages() throws Exception {
         AtomicReference<String> requestBody = new AtomicReference<>();
         HttpServer server = newSuccessServer(requestBody, "We are sorry about the delay.");
         try {

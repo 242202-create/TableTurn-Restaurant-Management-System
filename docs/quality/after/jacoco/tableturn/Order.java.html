@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Order.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">TableTurn</a> &gt; <a href="index.source.html" class="el_package">tableturn</a> &gt; <span class="el_source">Order.java</span></div><h1>Order.java</h1><pre class="source lang-java linenums">package tableturn;
+
+import java.util.*;
+
+/** A customer order: status tracking (Feature 4) + bill and cash payment (Feature 6). */
+<span class="fc" id="L6">public class Order {</span>
+    /** Unique order identifier. */
+    int id;
+    /** Customer account identifier, or zero for staff-entered walk-ins. */
+    int customerId;
+    /** Fulfilment type: DINE_IN or PARCEL. */
+<span class="fc" id="L12">    String type = &quot;DINE_IN&quot;;</span>
+    /** Dine-in table number, if applicable. */
+<span class="fc" id="L14">    String table = &quot;&quot;;</span>
+    /** Name captured for the order. */
+<span class="fc" id="L16">    String customerName = &quot;&quot;;</span>
+    /** Contact number captured for the order. */
+<span class="fc" id="L18">    String phone = &quot;&quot;;</span>
+    /** Customer note attached to the order. */
+<span class="fc" id="L20">    String note = &quot;&quot;;</span>
+    /** Current order workflow state. */
+<span class="fc" id="L22">    String status = &quot;PENDING&quot;;</span>
+    /** Current payment state. */
+<span class="fc" id="L24">    String paymentStatus = &quot;UNPAID&quot;;</span>
+    /** Selected payment method. */
+<span class="fc" id="L26">    String paymentMethod = &quot;CASH&quot;;</span>
+    /** Reference supplied for an external payment. */
+<span class="fc" id="L28">    String paymentReference = &quot;&quot;;</span>
+    /** Monotonic identifier for Stripe checkout attempts. */
+    int stripeCheckoutAttempt;
+    /** Total amount refunded to date. */
+<span class="fc" id="L32">    double refundedAmount = 0;</span>
+    /** Ordered item snapshots. */
+<span class="fc" id="L34">    List&lt;OrderItem&gt; items = new ArrayList&lt;&gt;();</span>
+    /** Creation, last-update, and payment timestamps in epoch milliseconds. */
+    long createdAt, updatedAt, paidAt;
+    /** Server-calculated subtotal, tax rate, tax, total, cash received, and change. */
+    double subtotal, taxPercent, tax, total, cashReceived, change;
+    /** Estimated preparation time in minutes. */
+    int etaMinutes;
+    /** Estimated ready time in epoch milliseconds. */
+    long readyBy;
+
+    /**
+     * Checks the invariant that every persisted order has a valid identifier,
+     * bill, workflow state, and at least one item.
+     *
+     * @throws ValidationException when the order is internally inconsistent
+     */
+    void validateInvariants() {
+<span class="pc bpc" id="L51" title="1 of 2 branches missed.">        if (id &lt; 1) throw new ValidationException(&quot;Order identifier must be positive&quot;);</span>
+<span class="pc bpc" id="L52" title="1 of 2 branches missed.">        if (items.isEmpty()) throw new ValidationException(&quot;An order must contain at least one item&quot;);</span>
+<span class="pc bpc" id="L53" title="2 of 4 branches missed.">        if (!Double.isFinite(subtotal) || subtotal &lt; 0</span>
+<span class="pc bpc" id="L54" title="2 of 4 branches missed.">                || !Double.isFinite(total) || total &lt; subtotal)</span>
+<span class="nc" id="L55">            throw new ValidationException(&quot;Order totals must be finite and consistent&quot;);</span>
+<span class="pc bpc" id="L56" title="1 of 4 branches missed.">        if (createdAt &lt; 0 || readyBy &lt; createdAt)</span>
+<span class="fc" id="L57">            throw new ValidationException(&quot;Order ready time cannot precede creation time&quot;);</span>
+<span class="fc" id="L58">        OrderState.from(status);</span>
+<span class="pc bpc" id="L59" title="1 of 4 branches missed.">        if (!&quot;UNPAID&quot;.equals(paymentStatus) &amp;&amp; !&quot;PENDING&quot;.equals(paymentStatus)</span>
+<span class="nc bnc" id="L60" title="All 2 branches missed.">                &amp;&amp; !&quot;PAID&quot;.equals(paymentStatus))</span>
+<span class="nc" id="L61">            throw new ValidationException(&quot;Unknown payment status: &quot; + paymentStatus);</span>
+<span class="fc" id="L62">    }</span>
+
+    /**
+     * Returns the API representation of this order.
+     *
+     * @return serializable order fields and line items
+     */
+    public Map&lt;String, Object&gt; toMap() {
+<span class="fc" id="L70">        Map&lt;String, Object&gt; m = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L71">        m.put(&quot;id&quot;, id);</span>
+<span class="fc" id="L72">        m.put(&quot;customerId&quot;, customerId);</span>
+<span class="fc" id="L73">        m.put(&quot;type&quot;, type);</span>
+<span class="fc" id="L74">        m.put(&quot;table&quot;, table);</span>
+<span class="fc" id="L75">        m.put(&quot;customerName&quot;, customerName);</span>
+<span class="fc" id="L76">        m.put(&quot;phone&quot;, phone);</span>
+<span class="fc" id="L77">        m.put(&quot;note&quot;, note);</span>
+<span class="fc" id="L78">        m.put(&quot;status&quot;, status);</span>
+<span class="fc" id="L79">        m.put(&quot;paymentStatus&quot;, paymentStatus);</span>
+<span class="fc" id="L80">        m.put(&quot;paymentMethod&quot;, paymentMethod);</span>
+<span class="fc" id="L81">        m.put(&quot;paymentReference&quot;, paymentReference);</span>
+<span class="fc" id="L82">        m.put(&quot;refundedAmount&quot;, refundedAmount);</span>
+<span class="fc" id="L83">        List&lt;Object&gt; li = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">        for (OrderItem i : items) li.add(i.toMap());</span>
+<span class="fc" id="L85">        m.put(&quot;items&quot;, li);</span>
+<span class="fc" id="L86">        m.put(&quot;createdAt&quot;, createdAt);</span>
+<span class="fc" id="L87">        m.put(&quot;updatedAt&quot;, updatedAt);</span>
+<span class="fc" id="L88">        m.put(&quot;paidAt&quot;, paidAt);</span>
+<span class="fc" id="L89">        m.put(&quot;subtotal&quot;, subtotal);</span>
+<span class="fc" id="L90">        m.put(&quot;taxPercent&quot;, taxPercent);</span>
+<span class="fc" id="L91">        m.put(&quot;tax&quot;, tax);</span>
+<span class="fc" id="L92">        m.put(&quot;total&quot;, total);</span>
+<span class="fc" id="L93">        m.put(&quot;cashReceived&quot;, cashReceived);</span>
+<span class="fc" id="L94">        m.put(&quot;change&quot;, change);</span>
+<span class="fc" id="L95">        m.put(&quot;etaMinutes&quot;, etaMinutes);</span>
+<span class="fc" id="L96">        m.put(&quot;readyBy&quot;, readyBy);</span>
+<span class="fc" id="L97">        return m;</span>
+    }
+
+    /**
+     * Returns the persistence representation including provider state.
+     *
+     * @return serializable order fields for the data file
+     */
+    public Map&lt;String, Object&gt; toStorage() {
+<span class="fc" id="L106">        Map&lt;String, Object&gt; m = toMap();</span>
+<span class="fc" id="L107">        m.put(&quot;stripeCheckoutAttempt&quot;, stripeCheckoutAttempt);</span>
+<span class="fc" id="L108">        return m;</span>
+    }
+
+    /**
+     * Restores an order from API or persisted fields.
+     *
+     * @param m order data
+     * @return restored order
+     */
+    @SuppressWarnings(&quot;unchecked&quot;)
+    public static Order fromMap(Map&lt;String, Object&gt; m) {
+<span class="fc" id="L119">        Order o = new Order();</span>
+<span class="fc" id="L120">        o.id = (int) Json.n0(m.get(&quot;id&quot;));</span>
+<span class="fc" id="L121">        o.customerId = (int) Json.n0(m.get(&quot;customerId&quot;));</span>
+<span class="fc" id="L122">        o.type = Json.s(m.get(&quot;type&quot;));</span>
+<span class="fc" id="L123">        o.table = Json.s(m.get(&quot;table&quot;));</span>
+<span class="fc" id="L124">        o.customerName = Json.s(m.get(&quot;customerName&quot;));</span>
+<span class="fc" id="L125">        o.phone = Json.s(m.get(&quot;phone&quot;));</span>
+<span class="fc" id="L126">        o.note = Json.s(m.get(&quot;note&quot;));</span>
+<span class="fc" id="L127">        o.status = Json.s(m.get(&quot;status&quot;));</span>
+<span class="fc" id="L128">        o.paymentStatus = Json.s(m.get(&quot;paymentStatus&quot;));</span>
+<span class="fc" id="L129">        o.paymentMethod = Json.s(m.get(&quot;paymentMethod&quot;));</span>
+<span class="fc bfc" id="L130" title="All 2 branches covered.">        if (o.paymentMethod.isEmpty()) o.paymentMethod = &quot;CASH&quot;;</span>
+<span class="fc" id="L131">        o.paymentReference = Json.s(m.get(&quot;paymentReference&quot;));</span>
+<span class="fc" id="L132">        o.stripeCheckoutAttempt = (int) Json.n0(m.get(&quot;stripeCheckoutAttempt&quot;));</span>
+<span class="fc" id="L133">        o.refundedAmount = Json.n0(m.get(&quot;refundedAmount&quot;));</span>
+<span class="fc" id="L134">        Object li = m.get(&quot;items&quot;);</span>
+<span class="pc bpc" id="L135" title="1 of 4 branches missed.">        if (li instanceof List) for (Object x : (List&lt;?&gt;) li) o.items.add(OrderItem.fromMap((Map&lt;String, Object&gt;) x));</span>
+<span class="fc" id="L136">        o.createdAt = (long) Json.n0(m.get(&quot;createdAt&quot;));</span>
+<span class="fc" id="L137">        o.updatedAt = (long) Json.n0(m.get(&quot;updatedAt&quot;));</span>
+<span class="fc" id="L138">        o.paidAt = (long) Json.n0(m.get(&quot;paidAt&quot;));</span>
+<span class="fc" id="L139">        o.subtotal = Json.n0(m.get(&quot;subtotal&quot;));</span>
+<span class="fc" id="L140">        o.taxPercent = Json.n0(m.get(&quot;taxPercent&quot;));</span>
+<span class="fc" id="L141">        o.tax = Json.n0(m.get(&quot;tax&quot;));</span>
+<span class="fc" id="L142">        o.total = Json.n0(m.get(&quot;total&quot;));</span>
+<span class="fc" id="L143">        o.cashReceived = Json.n0(m.get(&quot;cashReceived&quot;));</span>
+<span class="fc" id="L144">        o.change = Json.n0(m.get(&quot;change&quot;));</span>
+<span class="fc" id="L145">        o.etaMinutes = (int) Json.n0(m.get(&quot;etaMinutes&quot;));</span>
+<span class="fc" id="L146">        o.readyBy = (long) Json.n0(m.get(&quot;readyBy&quot;));</span>
+<span class="fc" id="L147">        return o;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

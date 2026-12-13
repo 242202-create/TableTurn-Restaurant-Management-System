@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OrderState.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">TableTurn</a> &gt; <a href="index.source.html" class="el_package">tableturn</a> &gt; <span class="el_source">OrderState.java</span></div><h1>OrderState.java</h1><pre class="source lang-java linenums">package tableturn;
+
+/** Formal order-state transition rules for the kitchen workflow. */
+<span class="fc" id="L4">public enum OrderState {</span>
+<span class="fc" id="L5">    PENDING,</span>
+<span class="fc" id="L6">    ACCEPTED,</span>
+<span class="fc" id="L7">    PREPARING,</span>
+<span class="fc" id="L8">    READY,</span>
+<span class="fc" id="L9">    COMPLETED,</span>
+<span class="fc" id="L10">    CANCELLED;</span>
+
+    /**
+     * Tests whether this state can move directly to the requested state.
+     *
+     * @param next requested next state
+     * @return true only for a legal state transition
+     */
+    public boolean canTransitionTo(OrderState next) {
+<span class="fc bfc" id="L19" title="All 4 branches covered.">        if (next == CANCELLED) return this == PENDING;</span>
+<span class="fc bfc" id="L20" title="All 5 branches covered.">        return switch (this) {</span>
+<span class="fc bfc" id="L21" title="All 2 branches covered.">            case PENDING -&gt; next == ACCEPTED;</span>
+<span class="pc bpc" id="L22" title="1 of 2 branches missed.">            case ACCEPTED -&gt; next == PREPARING;</span>
+<span class="pc bpc" id="L23" title="1 of 2 branches missed.">            case PREPARING -&gt; next == READY;</span>
+<span class="pc bpc" id="L24" title="1 of 2 branches missed.">            case READY -&gt; next == COMPLETED;</span>
+<span class="fc" id="L25">            case COMPLETED, CANCELLED -&gt; false;</span>
+        };
+    }
+
+    /**
+     * Converts a persisted or API status to an order state.
+     *
+     * @param value status string
+     * @return matching state
+     * @throws ValidationException if the status is unknown
+     */
+    public static OrderState from(String value) {
+        try {
+<span class="pc bpc" id="L38" title="1 of 2 branches missed.">            return value == null ? PENDING : valueOf(value.trim().toUpperCase());</span>
+<span class="fc" id="L39">        } catch (IllegalArgumentException e) {</span>
+<span class="fc" id="L40">            throw new ValidationException(&quot;Unknown order status: &quot; + value);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>
