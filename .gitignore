@@ -11,3 +11,5 @@ TableTurn_Assignment_3_Report_Ultimate_v2.docx
 ~$TableTurn_Assignment_3_Report*.docx
 
 ~$*.docx
+
+tests/node_modules/
