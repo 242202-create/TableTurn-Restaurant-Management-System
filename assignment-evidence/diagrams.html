@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>TableTurn UML Evidence</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 28px; color: #17202a; }
+    h1 { color: #b85c00; }
+    h2 { color: #1f497d; margin-top: 26px; }
+    .diagram { border: 1px solid #bcc7d5; padding: 18px; margin: 12px 0 28px;
+      background: #f8fafc; overflow-x: auto; }
+    .classbox { display: inline-block; vertical-align: top; border: 2px solid #1f497d;
+      background: white; margin: 10px; min-width: 210px; }
+    .classbox b { display: block; background: #1f497d; color: white; padding: 8px; }
+    .classbox div { padding: 8px; white-space: pre-line; }
+    .arrow { display: inline-block; padding: 30px 6px 0; font-size: 22px; }
+    .seq { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .seq div { border: 1px solid #789; background: white; padding: 10px; text-align: center; }
+    .state { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .state span { border: 2px solid #1f497d; border-radius: 18px; padding: 9px 15px;
+      background: white; font-weight: bold; }
+    .state i { color: #b85c00; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>TableTurn UML and Interaction Evidence</h1>
+
+  <h2>Approved Class Diagram Mapping</h2>
+  <div class="diagram">
+    <div class="classbox"><b>StaffSwingApp</b><div>JFrame
+login()
+refreshOrders()
+moveSelected()</div></div>
+    <span class="arrow">→</span>
+    <div class="classbox"><b>StaffSwingController</b><div>login()
+staffOrders()
+setStatus()
+observe()</div></div>
+    <span class="arrow">→</span>
+    <div class="classbox"><b>Store</b><div>createOrder()
+setStatus()
+pay()
+save/load()</div></div>
+    <span class="arrow">→</span>
+    <div class="classbox"><b>Order</b><div>status
+paymentStatus
+items
+validateInvariants()</div></div>
+    <br>
+    <div class="classbox"><b>OrderFactory</b><div>create()
+parseQuantities()</div></div>
+    <div class="classbox"><b>OrderWorkflow</b><div>apply()</div></div>
+    <div class="classbox"><b>PaymentStrategyFactory</b><div>create()</div></div>
+    <div class="classbox"><b>PaymentStrategy</b><div>supports()
+settle()</div></div>
+    <div class="classbox"><b>OrderState</b><div>PENDING...
+canTransitionTo()</div></div>
+  </div>
+
+  <h2>Order Placement Sequence Diagram</h2>
+  <div class="diagram seq">
+    <div><b>Customer UI</b><br>Submit order</div>
+    <div><b>Main/API</b><br>Validate route/auth</div>
+    <div><b>Store</b><br>Delegate creation</div>
+    <div><b>OrderFactory</b><br>Validate + calculate</div>
+    <div>items/payment</div>
+    <div>request</div>
+    <div>createOrder()</div>
+    <div>server price/tax</div>
+    <div>response</div>
+    <div>JSON result</div>
+    <div>save + notify</div>
+    <div>validated Order</div>
+  </div>
+
+  <h2>Order State Diagram</h2>
+  <div class="diagram state">
+    <span>PENDING</span><i>→ ACCEPTED</i>
+    <span>ACCEPTED</span><i>→ PREPARING</i>
+    <span>PREPARING</span><i>→ READY</i>
+    <span>READY</span><i>→ COMPLETED</i>
+    <span>PENDING</span><i>→ CANCELLED (ADMIN only)</i>
+  </div>
+</body>
+</html>

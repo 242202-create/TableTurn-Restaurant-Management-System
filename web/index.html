@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TableTurn - Order Food</title>
+<meta name="theme-color" content="#2a1a1d">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Fraunces:opsz,wght@9..144,400..700&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="menu-theme.css">
+<link rel="stylesheet" href="global-theme.css">
+<script src="global-theme.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand-stack"><span class="project-brand">TableTurn</span><h1 id="rname">Restaurant</h1><span class="badge hide" id="modeBadge"></span></div>
+  <div style="display:flex;gap:6px">
+    <button class="btn ghost hide" id="contactBtn">Contact</button>
+    <button class="btn ghost hide" id="myOrderBtn">My Orders</button>
+    <button class="btn ghost" id="accBtn">Login</button>
+  </div>
+</header>
+<div class="toast" id="toast"></div>
+<div class="network-banner hide" id="networkBanner"><span>📡 Internet connection lost.</span> <button type="button" class="btn ghost sm" id="networkRetry">Retry</button></div>
+
+<main class="wrap">
+  <section id="bootLoading" class="skeleton-wrap" aria-label="Loading menu">
+    <div class="skeleton skeleton-title"></div>
+    <div class="skeleton skeleton-card"></div>
+    <div class="skeleton skeleton-card"></div>
+    <div class="skeleton skeleton-card"></div>
+  </section>
+  <!-- START: choose dine-in or parcel -->
+  <section id="viewStart" class="hide">
+    <h2 style="margin-top:8px">Welcome! 👋</h2>
+    <p class="muted">How would you like to order?</p>
+    <div class="msg err hide" id="startErr"></div>
+    <div class="choice">
+      <button type="button" class="card choice-option" id="chooseParcel" aria-pressed="false"><div class="big">🥡</div><b>Parcel / Takeaway</b><div class="small muted">Order from home, collect at the restaurant</div></button>
+      <button type="button" class="card choice-option" id="chooseDine" aria-pressed="false"><div class="big">🍽️</div><b>Dine-in</b><div class="small muted">I am at the restaurant</div></button>
+    </div>
+    <div class="card hide" id="dinePanel">
+      <div class="dine-heading"><b>🍽️ Dine-in selected</b><span class="selected-pill">Selected</span></div>
+      <b>Scan the QR code placed on your table</b>
+      <div class="small muted" style="margin-top:4px">Easiest way: open your phone's normal Camera app, point it at the table QR and tap the link. Your table menu opens by itself.</div>
+      <button class="btn" style="width:100%;margin-top:10px;padding:13px" id="scanBtn">📷 Scan table QR</button>
+      <p class="small muted" style="margin-top:12px">Camera not working? Type your table number and the code printed under the QR.</p>
+      <div class="two">
+        <div><label for="dTable">Table number</label><input id="dTable" inputmode="numeric" maxlength="3" placeholder="5"></div>
+        <div><label for="dCode">Table code</label><input id="dCode" maxlength="24" autocapitalize="none" placeholder="a1b2-c3d4-e5f6-7890"></div>
+      </div>
+      <button class="btn sec" style="width:100%;margin-top:10px" id="dineGo">Open dine-in menu</button>
+    </div>
+    <div class="card" id="menuQrCard" style="text-align:center;margin-top:12px">
+      <b>📱 Restaurant Menu QR</b>
+      <div class="small muted" style="margin:4px 0 8px">Scan this QR with your mobile camera to see the menu and order.</div>
+      <img id="menuQrImg" alt="Restaurant menu QR" style="width:100%;max-width:200px">
+      <a class="small" href="menu-qr.html" id="posterLink" target="_blank">🖨️ Printable menu QR poster</a>
+    </div>
+  </section>
+
+  <!-- MENU -->
+  <section id="viewMenu" class="hide">
+    <div class="fl-hero">
+      <img id="flLogo" class="fl-logo hide" alt="logo">
+      <div class="fl-t1">Welcome to</div><div class="fl-t2" id="flTitle">Special</div><div class="fl-t3">Food Menu</div>
+      <div class="fl-rn" id="flName"></div>
+      <div class="fl-contact" id="flContact"></div>
+      <button class="fl-tg" id="flToggle" type="button">▦ Grid view</button>
+    </div>
+    <div id="pamphlet" class="pamphlet hide">
+      <img id="pamphletImg" alt="Restaurant menu">
+      <div class="pamphlet-zoom small" id="pamphletZoomHint">📜 Our printed menu: tap to open it full size</div>
+    </div>
+    <h2 id="orderHead" class="orderhead hide">🛒 Order from the <span>menu</span> 👇</h2>
+    <div class="modeseg" id="modeSeg">
+      <button type="button" id="segDine">🍽️ Dine-In</button><button type="button" id="segParcel">🥡 Parcel</button>
+    </div>
+    <div id="modeNote" class="msg info small"></div>
+    <div class="mode-actions">
+      <button type="button" class="btn sec sm" id="scanQrBtn">📷 Scan QR</button>
+    </div>
+    <div id="loginBanner" class="msg info hide">🔐 Login or create a free account to place an order. <a href="#" id="loginLink">Login / Sign up</a></div>
+    <div id="trackBanner" class="msg info hide"></div>
+    <input id="search" type="search" placeholder="🔍 Search food...">
+    <div class="chips" id="chips"></div>
+    <div class="grid" id="menuGrid"></div>
+    <div class="fl-foot"><span id="flFootPill">🥡 Parcel &nbsp;·&nbsp; 🍽️ Dine-in &nbsp;·&nbsp; Tap Add to order</span></div>
+  </section>
+
+  <div class="zoom" id="zoomOv"><button class="btn sec sm" id="zoomClose" style="position:sticky;top:0">✕ Close</button><img id="zoomImg" alt="Restaurant menu"></div>
+
+  <!-- TRACK ORDER + BILL -->
+  <section id="viewTrack" class="hide"></section>
+
+  <!-- MY ORDERS (account history) -->
+  <section id="viewOrders" class="hide"></section>
+  <section id="viewChat" class="hide"></section>
+</main>
+
+<div class="cartbar" id="cartBar"><button class="btn" id="cartBtn"><span id="cartCount"></span><span id="cartTotal"></span></button></div>
+
+<!-- CHECKOUT SHEET -->
+<div class="overlay" id="checkout">
+  <div class="sheet">
+    <div class="row"><h2>Your Order</h2><button class="btn sec sm" id="closeCheckout">Close</button></div>
+    <div id="cartLines"></div>
+    <div id="cartSums"></div>
+    <div class="msg info small" id="orderAs"></div>
+    <label for="cNote">Note for kitchen (optional)</label>
+    <textarea id="cNote" rows="2" maxlength="200" placeholder="e.g. less spicy"></textarea>
+    <div class="msg info small" id="etaNote"></div>
+    <label>Payment method</label>
+    <div class="chips" id="paymentMethods">
+      <button type="button" class="chip on" data-payment="CASH">💵 Cash</button>
+      <button type="button" class="chip" data-payment="DEBIT_CARD">💳 Debit Card</button>
+      <button type="button" class="chip" data-payment="CREDIT_CARD">💳 Credit Card</button>
+      <button type="button" class="chip" data-payment="JAZZCASH">📱 JazzCash</button>
+      <button type="button" class="chip" data-payment="EASYPAISA">📱 Easypaisa</button>
+      <button type="button" class="chip" data-payment="ONLINE">🌐 Online</button>
+    </div>
+    <div class="small muted hide" id="paymentSetupNote">Unavailable methods are shown but disabled until the restaurant configures and enables them.</div>
+    <div class="msg info small" id="paymentNote">Cash: pay at the restaurant counter when you collect or receive the order.</div>
+    <div class="msg info small hide" id="paymentInstructions"></div>
+    <div id="coErr" class="msg err hide"></div>
+    <div id="orderConfirm" class="card hide" style="border:2px solid var(--brand);margin:12px 0 0">
+      <b>Confirm your order</b>
+      <div id="confirmSummary" class="small" style="margin:8px 0"></div>
+      <div class="two"><button type="button" class="btn sec" id="confirmCancel">Go back</button><button type="button" class="btn" id="confirmPlace">Yes, place order</button></div>
+    </div>
+    <button class="btn" style="width:100%;padding:14px" id="placeBtn">Place Order</button>
+  </div>
+</div>
+
+<!-- TABLE QR SCANNER -->
+<div class="overlay" id="scanOv">
+  <div class="sheet">
+    <div class="row"><h2 id="scanTitle">Scan QR</h2><button class="btn sec sm" id="scanClose">Close</button></div>
+    <video id="scanVideo" playsinline muted style="width:100%;border-radius:14px;background:#000;max-height:60vh"></video>
+    <div class="msg info small" id="scanMsg"></div>
+    <button type="button" class="btn sm sec hide" id="scanRetry" style="width:100%">Try camera again</button>
+  </div>
+</div>
+
+<!-- ACCOUNT SHEET: login / sign up / profile -->
+<div class="overlay" id="authOv">
+  <div class="sheet">
+    <div class="row"><h2 id="authTitle">Welcome</h2><button class="btn sec sm" id="authClose">Close</button></div>
+    <div id="authForms">
+      <p class="muted small" id="authSub"></p>
+      <div class="chips"><button class="chip on" id="tabLogin">I have an account</button><button class="chip" id="tabSignup">New customer</button></div>
+      <div id="signupName" class="hide"><label for="aName">Full name *</label><input id="aName" maxlength="40" autocomplete="name" placeholder="Your name"></div>
+      <label for="aPhone">Mobile number *</label><input id="aPhone" maxlength="20" inputmode="tel" autocomplete="tel" placeholder="03001234567">
+      <label for="aPass">Password * <span class="small" id="passHint"></span></label><input id="aPass" type="password" maxlength="64" autocomplete="current-password">
+      <div id="signupPass2" class="hide"><label for="aPass2">Confirm password *</label><input id="aPass2" type="password" maxlength="64" autocomplete="new-password"></div>
+      <div id="authErr" class="msg err hide"></div>
+      <button class="btn" style="width:100%;margin-top:12px;padding:13px" id="authGo">Login</button>
+      <p class="small muted" style="margin-top:8px">Forgot your password? Ask the restaurant staff to give you a temporary one.</p>
+    </div>
+    <div id="profile" class="hide">
+      <div class="card"><b id="pfName"></b><div class="muted small" id="pfPhone"></div></div>
+      <button class="btn" style="width:100%;margin-bottom:12px" id="pfOrders">📋 My Orders</button>
+      <div class="card">
+        <h3>Change password</h3>
+        <label for="oldPass">Old password</label><input id="oldPass" type="password" maxlength="64" autocomplete="current-password">
+        <label for="newPass">New password (min 6 characters)</label><input id="newPass" type="password" maxlength="64" autocomplete="new-password">
+        <div id="pfMsg" class="msg hide"></div>
+        <button class="btn sec" style="margin-top:10px" id="pfChange">Change password</button>
+      </div>
+      <button class="btn bad" style="width:100%" id="pfLogout">Logout</button>
+    </div>
+  </div>
+</div>
+
+<script src="qrcode.js"></script>
+<script src="jsqr.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Menu icons saved with a broken encoding arrive as "??": show the item's first letter (or nothing) instead.
+const icon = (m, fallback = true) => /^[?\s\uFFFD]*$/.test(m.icon || '') ? (fallback ? esc(String(m.name || '').trim().charAt(0).toUpperCase()) : '') : esc(m.icon);
+const formatTableCode = k => {
+  const clean = String(k || '').toLowerCase().replace(/[^0-9a-f]/g, '');
+  return clean ? clean.match(/.{1,4}/g).join('-') : '';
+};
+// which restaurant this page belongs to (address ends with ?r=name; the main restaurant has no r)
+const RID = (() => { const u = new URLSearchParams(location.search).get('r'); try { if (u !== null) sessionStorage.setItem('tt_r', u); return sessionStorage.getItem('tt_r') || ''; } catch (_) { return u || ''; } })();
+const rq = RID && RID !== 'default' ? 'r=' + encodeURIComponent(RID) : '';
+const rs = n => { const c = (typeof cfg === 'object' && cfg.currency) || 'Rs'; const v = Number(n).toLocaleString('en-PK', {maximumFractionDigits: 2}); return /^[A-Za-z]+$/.test(c) ? c + ' ' + v : c + v; };
+const params = new URLSearchParams(location.search);
+
+let cfg = {restaurantName: 'TableTurn', tables: 10, taxPercent: 0};
+let skew = 0;   // server clock minus phone clock (ms)
+let menu = [], cart = {}, cat = 'All', mode = null, table = null, tableKey = null, pollTimer = null, notificationTimer = null, customerLiveGeneration = 0, customerEventRevision = -1, activeTrackId = null;
+let currentChatId = null, currentChatOrderId = 0, customerChatSeen = false, customerChatLatest = {};
+let dineSelectionPending = false;
+let sizePick = {}, menuShown = false;
+let menuView = 'flyer'; try { if (localStorage.getItem('tt_menuview') === 'classic') menuView = 'classic'; } catch (_) {}
+let customerTheme = 'white'; try { const savedTheme = localStorage.getItem('tt_theme'); if (savedTheme === 'black' || savedTheme === 'dark') customerTheme = 'black'; } catch (_) {}
+let token = localStorage.getItem('tt_ctoken'), me = null, afterLogin = null, authMode = 'login';
+
+// Optional action (e.g. Undo) so a mistake can be reversed straight from the message.
+function toast(t, action, onAction) {
+  const e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t);
+  if (action) { const b = document.createElement('button'); b.type = 'button'; b.textContent = action; b.onclick = () => { e.style.display = 'none'; onAction(); }; e.appendChild(b); }
+  toast.t = setTimeout(() => e.style.display = 'none', action ? 5000 : 2600);
+}
+
+async function api(path, body, method) {
+  let r;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), path.startsWith('events?') ? 25000 : 12000);
+  try {
+    r = await fetch('/api/' + path, {
+      method: method || (body ? 'POST' : 'GET'),
+      headers: {'Content-Type': 'application/json', ...(rq ? {'X-Restaurant': RID} : {}), ...(token ? {Authorization: 'Bearer ' + token} : {})},
+      body: body ? JSON.stringify(body) : undefined,
+      signal: controller.signal
+    });
+  } catch (_) {
+    throw new Error(navigator.onLine
+      ? 'Cannot reach the restaurant server. Check your internet connection and try again.'
+      : 'You are offline. Reconnect to the internet and try again.');
+  } finally {
+    clearTimeout(timeout);
+  }
+  let d = {}; try { d = await r.json(); } catch (e) {}
+  try { const t = Date.parse(r.headers.get('Date')); if (!isNaN(t)) skew = t - Date.now(); } catch (_) {}
+  if (!r.ok) {
+    if (r.status === 401 && token) { clearSession(); toast('Session expired. Please login again.'); }
+    const error = new Error(d.error || 'Something went wrong');
+    error.status = r.status;
+    throw error;
+  }
+  return d;
+}
+
+// ---------- account (new user = sign up, existing user = direct login) ----------
+function clearSession() {
+  token = null; me = null; localStorage.removeItem('tt_ctoken');
+  updateHeader(); clearInterval(pollTimer); clearInterval(notificationTimer); pollTimer = notificationTimer = null; customerLiveGeneration++;
+  if ($('#viewTrack').classList.contains('hide') === false || $('#viewOrders').classList.contains('hide') === false || $('#viewChat').classList.contains('hide') === false) {
+    if (mode) { show('viewMenu'); renderMenu(); } else show('viewStart');
+  }
+  checkSaved();
+}
+function updateHeader() {
+  $('#accBtn').textContent = me ? '👤 ' + me.name.split(' ')[0] : 'Login';
+  $('#myOrderBtn').classList.toggle('hide', !me);
+  $('#contactBtn').classList.remove('hide');
+  $('#loginBanner').classList.toggle('hide', !!me);
+}
+function setAuthMode(m) {
+  authMode = m;
+  $('#tabLogin').classList.toggle('on', m === 'login'); $('#tabSignup').classList.toggle('on', m === 'signup');
+  $('#signupName').classList.toggle('hide', m !== 'signup'); $('#signupPass2').classList.toggle('hide', m !== 'signup');
+  $('#authGo').textContent = m === 'signup' ? 'Create account' : 'Login';
+  $('#passHint').textContent = m === 'signup' ? '(min 6 characters)' : '';
+  $('#aPass').autocomplete = m === 'signup' ? 'new-password' : 'current-password';
+  $('#authErr').classList.add('hide');
+}
+function openAuth(m, sub) {
+  $('#authErr').classList.add('hide');
+  if (me) {
+    $('#authTitle').textContent = 'My Account';
+    $('#pfName').textContent = me.name; $('#pfPhone').textContent = '📱 ' + me.phone;
+    $('#pfMsg').classList.add('hide'); $('#oldPass').value = $('#newPass').value = '';
+    $('#authForms').classList.add('hide'); $('#profile').classList.remove('hide');
+  } else {
+    $('#authTitle').textContent = 'Welcome 👋'; $('#authSub').textContent = sub || '';
+    $('#authForms').classList.remove('hide'); $('#profile').classList.add('hide');
+    setAuthMode(m || 'login');
+  }
+  $('#authOv').classList.add('show');
+}
+function closeAuth() { $('#authOv').classList.remove('show'); afterLogin = null; }
+$('#authClose').onclick = closeAuth;
+$('#accBtn').onclick = () => openAuth('login');
+$('#loginLink').onclick = e => { e.preventDefault(); openAuth('login'); };
+$('#tabLogin').onclick = () => setAuthMode('login');
+$('#tabSignup').onclick = () => setAuthMode('signup');
+$('#aPass').onkeydown = $('#aPass2').onkeydown = e => { if (e.key === 'Enter') $('#authGo').click(); };
+
+$('#authGo').onclick = async () => {
+  const btn = $('#authGo'); btn.disabled = true; $('#authErr').classList.add('hide');
+  try {
+    const pass = $('#aPass').value;
+    let d;
+    if (authMode === 'signup') {
+      if (pass !== $('#aPass2').value) throw new Error('Passwords do not match');
+      d = await api('customer/signup', {name: $('#aName').value, phone: $('#aPhone').value, password: pass});
+    } else {
+      d = await api('customer/login', {phone: $('#aPhone').value, password: pass});
+    }
+    token = d.token; me = d.customer; localStorage.setItem('tt_ctoken', token);
+    $('#aPass').value = $('#aPass2').value = '';
+    const f = afterLogin; afterLogin = null;
+    $('#authOv').classList.remove('show');
+    updateHeader(); toast((authMode === 'signup' ? 'Account created. Welcome, ' : 'Welcome back, ') + me.name + '!');
+    checkSaved();
+    startCustomerLiveUpdates();
+    if (f) f();
+  } catch (e) { $('#authErr').textContent = e.message; $('#authErr').classList.remove('hide'); }
+  finally { btn.disabled = false; }
+};
+
+$('#pfChange').onclick = async () => {
+  const m = $('#pfMsg');
+  try {
+    await api('customer/password', {oldPassword: $('#oldPass').value, newPassword: $('#newPass').value});
+    m.className = 'msg good'; m.textContent = 'Password changed ✓'; $('#oldPass').value = $('#newPass').value = '';
+  } catch (e) { m.className = 'msg err'; m.textContent = e.message; }
+};
+$('#pfLogout').onclick = async () => {
+  try { await api('logout', {}); } catch (_) {}
+  $('#authOv').classList.remove('show'); cart = {}; clearSession(); toast('Logged out');
+};
+$('#pfOrders').onclick = () => { $('#authOv').classList.remove('show'); showOrders(); };
+$('#myOrderBtn').onclick = () => showOrders();
+$('#contactBtn').onclick = () => { currentChatId = null; currentChatOrderId = 0; showChat(); };
+
+function applyCustomerTheme(theme) {
+  customerTheme = theme === 'black' ? 'black' : 'white';
+  document.body.classList.toggle('customer-theme-dark', customerTheme === 'black');
+  document.body.dataset.theme = customerTheme === 'black' ? 'dark' : 'white';
+  document.documentElement.dataset.theme = customerTheme === 'black' ? 'dark' : 'white';
+  syncMenuTheme();
+  try { localStorage.setItem('tt_theme', customerTheme === 'black' ? 'dark' : 'white'); } catch (_) {}
+}
+window.addEventListener('tableturn-theme-change', event => {
+  applyCustomerTheme(event.detail === 'dark' ? 'black' : 'white');
+});
+
+function syncMenuTheme() {
+  const menuVisible = !$('#viewMenu').classList.contains('hide');
+  const darkMenu = menuVisible && menuView === 'flyer' && customerTheme === 'black';
+  document.body.classList.toggle('menu-dark', darkMenu);
+  document.body.classList.toggle('customer-theme-light', customerTheme === 'white');
+  document.body.classList.toggle('menu-flyer', menuVisible && menuView === 'flyer');
+}
+
+function show(id) {
+  ['viewStart', 'viewMenu', 'viewTrack', 'viewOrders', 'viewChat'].forEach(v => $('#' + v).classList.toggle('hide', v !== id));
+  if (!['viewTrack', 'viewChat', 'viewOrders'].includes(id)) { clearInterval(pollTimer); pollTimer = null; }
+  if (id !== 'viewMenu') $('#cartBar').style.display = 'none'; else renderCartBar();
+  syncMenuTheme();
+  window.scrollTo(0, 0);
+}
+
+// ---------- start ----------
+// Parcel: open the website link from anywhere (home). Dine-in: only by scanning the QR code on a table.
+function setMode(m, t, k) {
+  mode = m; table = t || null; tableKey = k || null;
+  dineSelectionPending = false;
+  if (m === 'PARCEL') { table = null; tableKey = null; }
+  sessionStorage.setItem('tt_mode', JSON.stringify({mode, table, tableKey}));
+  const b = $('#modeBadge'); b.classList.remove('hide');
+  b.textContent = (m === 'PARCEL'
+    ? '🥡 Parcel order'
+    : '🍽️ Table ' + t + ' · Dine-in') + '  ·  change';
+  $('#modeNote').innerHTML = m === 'PARCEL'
+    ? '🥡 <b>Parcel order.</b> Order from here and collect it at the restaurant. Eating at the restaurant? Scan the QR code on your table.'
+    : '🍽️ <b>Dine-in at Table ' + esc(t) + '.</b> Your food will be brought to your table.';
+  $('#chooseParcel').classList.toggle('selected', m === 'PARCEL');
+  $('#chooseParcel').setAttribute('aria-pressed', m === 'PARCEL' ? 'true' : 'false');
+  $('#chooseDine').classList.toggle('selected', m === 'DINE_IN');
+  $('#chooseDine').setAttribute('aria-pressed', m === 'DINE_IN' ? 'true' : 'false');
+  $('#dinePanel').classList.toggle('hide', m !== 'DINE_IN');
+  $('#scanQrBtn').textContent = m === 'DINE_IN' ? '📷 Scan table QR' : '📷 Scan parcel QR';
+  if (m === 'DINE_IN') try { sessionStorage.setItem('tt_dine', JSON.stringify({table: t, tableKey: k})); } catch (_) {}
+  show('viewMenu'); renderMenu(); checkSaved();
+}
+// Scanned restaurant QR: open this restaurant's pamphlet and interactive list immediately.
+// General/parcel QR opens Parcel mode; table QR opens Dine-In mode automatically.
+function browse() {
+  setMode('PARCEL');
+}
+$('#segParcel').onclick = () => setMode('PARCEL');
+$('#segDine').onclick = async () => {
+  dineSelectionPending = true;
+  if (mode === 'DINE_IN' && table && tableKey) { show('viewMenu'); return; }
+  show('viewStart');
+  $('#dinePanel').classList.remove('hide');
+  $('#chooseParcel').classList.remove('selected');
+  $('#chooseParcel').setAttribute('aria-pressed', 'false');
+  $('#chooseDine').classList.add('selected');
+  $('#chooseDine').setAttribute('aria-pressed', 'true');
+};
+$('#chooseParcel').onclick = () => setMode('PARCEL');
+$('#modeBadge').onclick = () => {
+  show('viewStart');
+  $('#dinePanel').classList.toggle('hide', mode !== 'DINE_IN');
+  $('#chooseParcel').classList.toggle('selected', mode === 'PARCEL');
+  $('#chooseParcel').setAttribute('aria-pressed', mode === 'PARCEL' ? 'true' : 'false');
+  $('#chooseDine').classList.toggle('selected', mode === 'DINE_IN');
+  $('#chooseDine').setAttribute('aria-pressed', mode === 'DINE_IN' ? 'true' : 'false');
+};
+$('#chooseDine').onclick = () => {
+  dineSelectionPending = true;
+  $('#dinePanel').classList.remove('hide');
+  $('#chooseParcel').classList.remove('selected');
+  $('#chooseParcel').setAttribute('aria-pressed', 'false');
+  $('#chooseDine').classList.add('selected');
+  $('#chooseDine').setAttribute('aria-pressed', 'true');
+};
+
+// dine-in: scan the QR on the table (camera) or type table number + code
+let scanStream = null, scanTimer = null, scanBusy = false;
+async function startScan() {
+  $('#scanOv').classList.add('show');
+  const scanningTable = dineSelectionPending || mode === 'DINE_IN';
+  $('#scanTitle').textContent = scanningTable ? 'Scan table QR' : 'Scan parcel QR';
+  $('#scanMsg').textContent = scanningTable
+    ? 'Point the camera at the QR code on your table'
+    : 'Point the camera at a parcel or restaurant menu QR';
+  $('#scanRetry').classList.add('hide');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    $('#scanMsg').textContent = 'This browser cannot open the camera. Use HTTPS or a supported phone browser, scan with your phone Camera app, or enter the table number and code.';
+    $('#scanRetry').classList.remove('hide');
+    return;
+  }
+  try { scanStream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {exact: 'environment'}}, audio: false}); }
+  catch (_) {
+    try { scanStream = await navigator.mediaDevices.getUserMedia({video: true, audio: false}); }
+    catch (e) {
+      $('#scanMsg').textContent = 'Camera access is blocked or unavailable. Allow camera permission and HTTPS, then retry. You can also scan with your phone Camera app or enter table details.';
+      $('#scanRetry').classList.remove('hide');
+      return;
+    }
+  }
+  const v = $('#scanVideo'); v.srcObject = scanStream; await v.play();
+  const c = document.createElement('canvas'), x = c.getContext('2d', {willReadFrequently: true});
+  scanTimer = setInterval(() => {
+    if (!v.videoWidth || scanBusy) return;
+    c.width = v.videoWidth; c.height = v.videoHeight; x.drawImage(v, 0, 0);
+    const img = x.getImageData(0, 0, c.width, c.height), r = jsQR(img.data, img.width, img.height);
+    if (r) handleScanned(r.data);
+  }, 250);
+}
+function stopScan() {
+  clearInterval(scanTimer); scanTimer = null;
+  if (scanStream) scanStream.getTracks().forEach(t => t.stop());
+  scanStream = null; $('#scanOv').classList.remove('show');
+}
+async function openTable(t, k) {
+  await api('table?no=' + encodeURIComponent(t) + '&k=' + encodeURIComponent(k));
+  setMode('DINE_IN', String(parseInt(t)), k);
+}
+async function handleScanned(text) {
+  let u;
+  try { u = new URL(text, location.origin); }
+  catch (e) {
+    $('#scanMsg').textContent = 'This QR does not contain a valid TableTurn link. Point the camera at a genuine parcel or table QR.';
+    return;
+  }
+  const t = u.searchParams.get('table'), k = u.searchParams.get('k');
+  const qrRestaurant = u.searchParams.get('r');
+  if (u.origin !== location.origin) {
+    $('#scanMsg').textContent = 'Wrong QR: this QR belongs to a different website or server. Scan the QR for ' + esc(cfg.restaurantName) + '.';
+    return;
+  }
+  if (RID && qrRestaurant && qrRestaurant !== RID) {
+    $('#scanMsg').textContent = 'Wrong restaurant QR: this QR belongs to another restaurant. Scan the QR for ' + esc(cfg.restaurantName) + '.';
+    return;
+  }
+  if (!RID && qrRestaurant) {
+    $('#scanMsg').textContent = 'Wrong restaurant QR: this QR is for a separate restaurant workspace.';
+    return;
+  }
+  if (RID && !qrRestaurant) {
+    $('#scanMsg').textContent = 'This QR belongs to the main/default restaurant. Scan the QR for ' + esc(cfg.restaurantName) + ' specifically.';
+    return;
+  }
+  scanBusy = true;
+  try {
+    if (t && k) {
+      await openTable(t, k);
+    } else if (u.searchParams.get('mode') === 'parcel' ||
+               (u.origin === location.origin && u.pathname === '/')) {
+      setMode('PARCEL');
+    } else {
+      $('#scanMsg').textContent = 'This QR is not a valid parcel or table QR code.';
+      scanBusy = false;
+      return;
+    }
+    stopScan();
+  } catch (e) { $('#scanMsg').textContent = e.message; }
+  scanBusy = false;
+}
+$('#scanBtn').onclick = startScan;
+$('#scanClose').onclick = stopScan;
+$('#scanQrBtn').onclick = startScan;
+$('#scanRetry').onclick = startScan;
+$('#dineGo').onclick = async () => {
+  const tableNo = $('#dTable').value.trim();
+  const k = $('#dCode').value.toLowerCase().replace(/[^0-9a-f]/g, '');
+  if (!tableNo) { $('#startErr').textContent = 'Please enter the table number.'; $('#startErr').classList.remove('hide'); return; }
+  if (!k) { $('#startErr').textContent = 'Please enter the table code printed below the QR.'; $('#startErr').classList.remove('hide'); return; }
+  try { await openTable(tableNo, k); $('#startErr').classList.add('hide'); }
+  catch (e) { $('#startErr').textContent = e.message; $('#startErr').classList.remove('hide'); }
+};
+
+// ---------- menu ----------
+function renderMenu() {
+  const cats = ['All', ...new Set(menu.map(m => m.category))];
+  $('#chips').innerHTML = cats.map(c => `<button class="chip ${c === cat ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+  $('#chips').querySelectorAll('.chip').forEach(b => b.onclick = () => { cat = b.dataset.c; renderMenu(); });
+  const q = $('#search').value.trim().toLowerCase();
+  const list = menu.filter(m => (cat === 'All' || m.category === cat) && (!q || (m.name + ' ' + m.description).toLowerCase().includes(q)));
+  const hp = !!cfg.hasPamphlet;
+  $('#viewMenu').classList.toggle('has-pamphlet', hp); $('#pamphlet').classList.toggle('hide', !hp); $('#orderHead').classList.toggle('hide', !hp);
+  if (hp) { const src = '/api/img/pamphlet?' + (rq ? rq + '&' : '') + 'v=' + cfg.pamphletVer; if ($('#pamphletImg').getAttribute('src') !== src) $('#pamphletImg').src = src; }
+  $('#viewMenu').classList.toggle('flyer', menuView === 'flyer');
+  syncMenuTheme();
+  $('#flName').textContent = cfg.tagline || ''; $('#flTitle').textContent = cfg.restaurantName;
+  $('#flTitle').style.fontSize = cfg.restaurantName.length > 22 ? '1.9rem' : cfg.restaurantName.length > 14 ? '2.4rem' : '';
+  const lg = $('#flLogo'); if (cfg.hasLogo) { lg.src = '/api/img/logo?' + (rq ? rq + '&' : '') + 'v=' + cfg.logoVer; lg.classList.remove('hide'); } else lg.classList.add('hide');
+  const contacts = [
+    ['Restaurant', cfg.phone], ['Owner', cfg.ownerPhone], ['Customer support', cfg.supportPhone],
+    ['Kitchen', cfg.kitchenPhone], ['Service', cfg.servicePhone]
+  ].filter(([, number]) => number);
+  $('#flContact').innerHTML = [
+    ...contacts.map(([label, number]) => `<a href="tel:${encodeURIComponent(number)}">${esc(label)}: ${esc(number)}</a>`),
+    cfg.address ? '📍 ' + esc(cfg.address) : '', cfg.website ? '🌐 ' + esc(cfg.website) : ''
+  ].filter(Boolean).join(' &nbsp;·&nbsp; ');
+  $('#segDine').classList.toggle('on', mode === 'DINE_IN'); $('#segParcel').classList.toggle('on', mode === 'PARCEL');
+  $('#flFootPill').innerHTML = cfg.website ? '🌐 ' + esc(cfg.website) : cfg.phone ? '📞 For orders: ' + esc(cfg.phone) : '🥡 Parcel &nbsp;·&nbsp; 🍽️ Dine-in &nbsp;·&nbsp; Tap Add to order'; $('#flToggle').textContent = menuView === 'flyer' ? '▦ Grid view' : '☰ List view';
+  const sizeOf = m => (/\s\(([^()]+)\)\s*$/.exec(m.name) || [])[1];
+  const baseOf = m => sizeOf(m) ? m.name.replace(/\s\([^()]+\)\s*$/, '') : m.name;
+  // One card per dish: "Malai Boti (Small)" and "Malai Boti (Large)" share a card with a size picker.
+  const dishes = [], byKey = {};
+  list.forEach(m => { const k = m.category + '|' + baseOf(m); if (!byKey[k]) dishes.push(byKey[k] = {key: k, name: baseOf(m), category: m.category, items: []}); byKey[k].items.push(m); });
+  const card = (d, i) => {
+    const pick = d.items.find(m => m.id === sizePick[d.key]) || d.items.find(m => m.available) || d.items[0];
+    const n = cart[pick.id] || 0, multi = d.items.length > 1;
+    const ctl = !pick.available ? '<span class="soldout">Sold out</span>'
+      : n ? `<div class="qty"><button data-m="${pick.id}" data-d="-1" aria-label="Remove one">−</button><b>${n}</b><button data-m="${pick.id}" data-d="1" aria-label="Add one">+</button></div>`
+          : `<button class="btn sm" data-m="${pick.id}" data-d="1">Add</button>`;
+    const sizes = multi ? `<div class="sizes" role="group" aria-label="Size">${d.items.map(m => `<button type="button" class="size ${m === pick ? 'on' : ''}" data-pick="${esc(d.key)}" data-id="${m.id}" aria-pressed="${m === pick}"${m.available ? '' : ' disabled'}>${esc(sizeOf(m))}<span>${rs(m.price)}</span>${cart[m.id] ? `<i>${cart[m.id]}</i>` : ''}</button>`).join('')}</div>` : '';
+    const ds = multi && /^size\b/i.test(pick.description || '') ? '' : pick.description;
+    const pic = pick.hasImage ? `<img src="/api/img/menu/${pick.id}?${rq ? rq + '&' : ''}v=${pick.imgVer}" alt="${esc(pick.name)}" loading="lazy">` : icon(pick);
+    return `<article class="dish c${i % 5}${d.items.some(m => m.available) ? '' : ' off'}"><div class="dish-ic">${pic}</div><div class="dish-body"><div class="dish-nm">${esc(multi ? d.name : pick.name)}</div>${ds ? `<div class="dish-ds">${esc(ds)}</div>` : ''}</div>${sizes}<div class="dish-foot"><span class="dish-pr">${rs(pick.price)}</span>${ctl}</div></article>`;
+  };
+  let html, i = 0;
+  if (menuView === 'flyer') {
+    html = [...new Set(dishes.map(d => d.category))].map(g => {
+      return `<section class="fl-sec"><h3 class="fl-h"><span>${esc(g)}</span></h3>` + dishes.filter(d => d.category === g).map(d => card(d, i++)).join('') + '</section>';
+    }).join('');
+  } else html = dishes.map(card).join('');
+  // Cards fade up only on the first render of the menu, not on every Add tap.
+  if (!menuShown) { menuShown = true; $('#menuGrid').classList.add('enter'); setTimeout(() => $('#menuGrid').classList.remove('enter'), 900); }
+  $('#menuGrid').innerHTML = dishes.length ? html : (menu.length ? '<p class="muted">No items found.</p>' : '<p class="muted" style="text-align:center;padding:30px 0">🍽️ The menu is being prepared. Please check back soon.</p>');
+  $('#menuGrid').querySelectorAll('[data-m]').forEach(b => b.onclick = () => { const from = b.getBoundingClientRect(); change(+b.dataset.m, +b.dataset.d); if (+b.dataset.d > 0) added(+b.dataset.m, from); });
+  $('#menuGrid').querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { sizePick[b.dataset.pick] = +b.dataset.id; renderMenu(); });
+  renderCartBar();
+}
+$('#search').oninput = renderMenu;
+$('#pamphletImg').onclick = () => { $('#zoomImg').src = $('#pamphletImg').src; $('#zoomOv').classList.add('show'); };
+$('#zoomClose').onclick = () => $('#zoomOv').classList.remove('show');
+$('#flToggle').onclick = () => { menuView = menuView === 'flyer' ? 'classic' : 'flyer'; try { localStorage.setItem('tt_menuview', menuView); } catch (_) {} renderMenu(); };
+
+// Feedback after an Add: the count pops, a dot flies into the cart, and phones give a light tap.
+function added(id, from) {
+  const qty = $(`#menuGrid [data-m="${id}"]`)?.closest('.qty');
+  if (qty) { qty.querySelector('b').classList.add('pop'); if ((cart[id] || 0) === 1) qty.classList.add('grow'); }
+  $(`#menuGrid .size[data-id="${id}"] i`)?.classList.add('pop');
+  if (navigator.vibrate) navigator.vibrate(12);
+  const to = $('#cartBtn').getBoundingClientRect();
+  if (!to.width || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const dot = document.createElement('div');
+  dot.className = 'fly';
+  dot.style.left = (from.left + from.width / 2) + 'px'; dot.style.top = (from.top + from.height / 2) + 'px';
+  document.body.appendChild(dot);
+  const dx = to.left + 40 - from.left - from.width / 2, dy = to.top + to.height / 2 - from.top - from.height / 2;
+  dot.animate([{transform: 'translate(0,0) scale(1)'}, {transform: `translate(${dx * .5}px,${dy * .5 - 80}px) scale(.9)`, offset: .45}, {transform: `translate(${dx}px,${dy}px) scale(.35)`, opacity: .4}],
+    {duration: 620, easing: 'cubic-bezier(.45,0,.55,1)'}).onfinish = () => dot.remove();
+}
+function change(id, d) {
+  const n = Math.max(0, Math.min(50, (cart[id] || 0) + d));
+  if (n) cart[id] = n; else delete cart[id];
+  renderMenu(); if ($('#checkout').classList.contains('show')) renderCheckout();
+}
+function cartCalc() {
+  let sub = 0, cnt = 0;
+  for (const id in cart) { const m = menu.find(x => x.id == id); if (m) { sub += m.price * cart[id]; cnt += cart[id]; } }
+  const tax = Math.round(sub * cfg.taxPercent) / 100;
+  return {sub, cnt, tax, total: Math.round((sub + tax) * 100) / 100};
+}
+let lastCartCount = 0;
+function renderCartBar() {
+  const c = cartCalc();
+  if (c.cnt > lastCartCount) { const b = $('#cartBtn'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
+  lastCartCount = c.cnt;
+  $('#cartBar').style.display = (c.cnt && !$('#viewMenu').classList.contains('hide')) ? 'block' : 'none';
+  $('#cartCount').innerHTML = '🛒 ' + c.cnt + ' item' + (c.cnt > 1 ? 's' : '') + ' <small>· View cart</small>';
+  $('#cartTotal').textContent = rs(c.total);
+}
+
+// ---------- checkout ----------
+function renderCheckout() {
+  const c = cartCalc();
+  $('#cartLines').innerHTML = Object.keys(cart).map(id => {
+    const m = menu.find(x => x.id == id); if (!m) return '';
+    return `<div class="row"><div>${icon(m, false)} ${esc(m.name)}<div class="small muted">${rs(m.price)} each</div></div>
+      <div class="qty"><button data-m="${id}" data-d="-1">−</button><b>${cart[id]}</b><button data-m="${id}" data-d="1">+</button></div>
+      <div style="min-width:72px;text-align:right"><b>${rs(m.price * cart[id])}</b><br><a href="#" class="small" data-rm="${id}">🗑 Remove</a></div></div>`;
+  }).join('');
+  $('#cartLines').querySelectorAll('[data-rm]').forEach(a => a.onclick = e => {
+    e.preventDefault();
+    const id = +a.dataset.rm, qty = cart[id], item = menu.find(m => m.id === id);
+    change(id, -999); if (!Object.keys(cart).length) closeCheckout();
+    toast((item ? item.name : 'Item') + ' removed', 'Undo', () => change(id, qty));
+  });
+  $('#cartLines').querySelectorAll('[data-m]').forEach(b => b.onclick = () => { change(+b.dataset.m, +b.dataset.d); if (!Object.keys(cart).length) closeCheckout(); });
+  $('#cartSums').innerHTML = `<div class="row"><span>Total items</span><span>${c.cnt}</span></div>
+    <div class="row"><span>Subtotal</span><span>${rs(c.sub)}</span></div>
+    <div class="row"><span>Tax (${cfg.taxPercent}%)</span><span>${rs(c.tax)}</span></div>
+    <div class="row total"><span>Total</span><span>${rs(c.total)}</span></div>`;
+  $('#orderAs').innerHTML = me
+    ? `👤 Ordering as <b>${esc(me.name)}</b> (${esc(me.phone)}) · ${mode === 'PARCEL'
+      ? '🥡 Parcel — we will call this number when it is ready'
+      : '🍽️ Table ' + esc(table)}`
+    : '';
+}
+function openCheckout() {
+  $('#coErr').classList.add('hide'); renderCheckout(); $('#checkout').classList.add('show');
+  const available = cfg.paymentMethods || {};
+  const availability = cfg.paymentMethodAvailability || {};
+  let hasUnavailable = false;
+  $('#paymentMethods').querySelectorAll('[data-payment]').forEach(b => {
+    const enabled = available[b.dataset.payment] === true;
+    const baseLabel = b.dataset.baseLabel || b.textContent;
+    const state = availability[b.dataset.payment];
+    b.dataset.baseLabel = baseLabel;
+    b.disabled = !enabled;
+    b.classList.toggle('unavailable', !enabled);
+    b.classList.toggle('on', enabled && b.dataset.payment === paymentMethod);
+    b.textContent = enabled ? baseLabel : baseLabel + (state === 'DISABLED' ? ' — not accepted' : ' — setup required');
+    b.title = enabled ? '' : state === 'DISABLED'
+      ? 'This restaurant is not accepting this payment method.'
+      : 'The restaurant owner must configure and enable this payment method.';
+    b.setAttribute('aria-label', enabled ? baseLabel : baseLabel + ', ' + b.title);
+    if (!enabled) hasUnavailable = true;
+  });
+  $('#paymentSetupNote').classList.toggle('hide', !hasUnavailable);
+  const active = $('#paymentMethods').querySelector('[data-payment]:not(:disabled)');
+  if (active) {
+    const current = $('#paymentMethods').querySelector('[data-payment="' + paymentMethod + '"]');
+    if (!current || current.disabled) { paymentMethod = active.dataset.payment; active.click(); }
+  }
+  updatePaymentNote();
+  $('#etaNote').textContent = '';
+  api('eta').then(d => { $('#etaNote').textContent = '⏱ Estimated time: about ' + d.minutes + ' minutes after you place the order.'; }).catch(() => {});
+}
+function closeCheckout() { $('#checkout').classList.remove('show'); }
+$('#cartBtn').onclick = () => {
+  if (!me) { afterLogin = openCheckout; openAuth('login', 'Please login or create an account to place your order. Your cart is saved.'); }
+  else openCheckout();
+};
+$('#closeCheckout').onclick = closeCheckout;
+let paymentMethod = 'CASH';
+$('#paymentMethods').querySelectorAll('[data-payment]').forEach(button => button.onclick = () => {
+  if (button.disabled) return;
+  paymentMethod = button.dataset.payment;
+  $('#paymentMethods').querySelectorAll('[data-payment]').forEach(b => b.classList.toggle('on', b === button));
+  updatePaymentNote();
+});
+
+function updatePaymentNote() {
+  const details = (cfg.walletPayments || {})[paymentMethod];
+  $('#paymentInstructions').classList.add('hide');
+  if (paymentMethod === 'CASH') {
+    $('#paymentNote').textContent = 'Cash: pay at the restaurant counter when you collect or receive the order.';
+  } else if (paymentMethod.includes('CARD') || paymentMethod === 'ONLINE') {
+    $('#paymentNote').textContent = 'You will be redirected to Stripe Checkout. Payment details are entered on Stripe and are never stored by this restaurant.';
+  } else if (details) {
+    $('#paymentNote').textContent = 'Transfer the exact order total to this restaurant wallet. Your order stays pending until staff verifies the transfer.';
+    $('#paymentInstructions').textContent = [
+      paymentMethod === 'EASYPAISA' ? 'Easypaisa' : 'JazzCash',
+      details.accountName ? 'Account name: ' + details.accountName : '',
+      'Account number: ' + details.accountNumber,
+      details.instructions || '',
+      'After placing the order, submit the transaction reference from your wallet receipt.'
+    ].filter(Boolean).join('\n');
+    $('#paymentInstructions').classList.remove('hide');
+  } else {
+    $('#paymentNote').textContent = 'Choose a configured payment method or contact the restaurant.';
+  }
+}
+
+$('#confirmCancel').onclick = () => {
+  $('#orderConfirm').classList.add('hide');
+  $('#placeBtn').classList.remove('hide');
+};
+$('#placeBtn').onclick = () => {
+  const c = cartCalc();
+  const paymentLabels = {CASH:'Cash',DEBIT_CARD:'Debit Card',CREDIT_CARD:'Credit Card',JAZZCASH:'JazzCash',EASYPAISA:'Easypaisa',ONLINE:'Online'};
+  $('#confirmSummary').innerHTML =
+    `<b>${mode === 'PARCEL' ? '🥡 Parcel / Takeaway' : '🍽️ Dine-in · Table ' + esc(table)}</b><br>` +
+    `${c.cnt} item${c.cnt > 1 ? 's' : ''} · Total <b>${rs(c.total)}</b><br>` +
+    `Payment: <b>${esc(paymentLabels[paymentMethod] || paymentMethod)}</b>`;
+  $('#orderConfirm').classList.remove('hide');
+  $('#placeBtn').classList.add('hide');
+  $('#orderConfirm').scrollIntoView({behavior:'smooth',block:'nearest'});
+};
+$('#confirmPlace').onclick = async () => {
+  const btn = $('#placeBtn'); btn.disabled = true;
+  const confirmBtn = $('#confirmPlace'); confirmBtn.disabled = true;
+  try {
+    const body = {
+      type: mode, table, tableKey, note: $('#cNote').value, paymentMethod,
+      items: Object.keys(cart).map(id => ({itemId: +id, qty: cart[id]}))
+    };
+    const o = await api('orders', body);
+    cart = {}; $('#cNote').value = '';
+    closeCheckout(); showTrack(o.id);
+    if (paymentMethod.includes('CARD') || paymentMethod === 'ONLINE') {
+      try {
+        const checkout = await api('orders/' + o.id + '/checkout', {}, 'POST');
+        location.assign(checkout.url);
+      } catch (e) { toast('Order placed, but card checkout could not start: ' + e.message); }
+    }
+  } catch (e) {
+    if (e.status === 409 && /open orders/i.test(e.message)) {
+      closeCheckout();
+      await showOrders(true);
+      return;
+    }
+    $('#coErr').textContent = e.message; $('#coErr').classList.remove('hide');
+    try { menu = await api('menu'); renderMenu(); } catch (_) {}
+  } finally {
+    btn.disabled = false;
+    confirmBtn.disabled = false;
+    $('#orderConfirm').classList.add('hide');
+    $('#placeBtn').classList.remove('hide');
+  }
+};
+
+// ---------- order tracking + bill ----------
+const STEPS = [['PENDING', 'Received'], ['ACCEPTED', 'Accepted'], ['PREPARING', 'Preparing'], ['READY', 'Ready']];
+const MSG = {
+  PENDING: ['info', '⏳ Your order is received. The kitchen will start soon.'],
+  ACCEPTED: ['info', '✓ Your order has been accepted.'],
+  PREPARING: ['info', '👨‍🍳 Your food is being prepared.'],
+  READY: ['good', '✅ Your food is READY!'],
+  COMPLETED: ['good', '🎉 Order completed. Thank you!'],
+  CANCELLED: ['err', '❌ This order was cancelled.']
+};
+
+function etaHtml(o) {
+  if (!o.readyBy || !['PENDING', 'PREPARING'].includes(o.status)) return '';
+  const left = Math.ceil((o.readyBy - (Date.now() + skew)) / 60000);
+  const at = new Date(o.readyBy).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+  return left > 0
+    ? `<div class="eta">⏱ <b>Ready in about ${left} min</b><div class="small">Estimated ready time: ${at}</div></div>`
+    : `<div class="eta">⏱ <b>Almost ready</b><div class="small">It is taking a little longer than expected. Thank you for waiting.</div></div>`;
+}
+const etaShort = o => { if (!o.readyBy || !['PENDING', 'PREPARING'].includes(o.status)) return ''; const l = Math.ceil((o.readyBy - (Date.now() + skew)) / 60000); return l > 0 ? ' · ⏱ ready in ~' + l + ' min' : ' · ⏱ almost ready'; };
+function ratingSelect(field, label) {
+  return `<div><label>${esc(label)}</label><select data-rating="${field}"><option value="5">5 ★</option><option value="4">4 ★</option><option value="3">3 ★</option><option value="2">2 ★</option><option value="1">1 ★</option></select></div>`;
+}
+
+async function showTrack(id) {
+  activeTrackId = id;
+  if (pollTimer) clearInterval(pollTimer);
+  show('viewTrack');
+  await drawTrack(id);
+}
+
+async function drawTrack(id) {
+  let o;
+  try { o = await api('orders/' + id); } catch (e) {
+    if (/not found/i.test(e.message)) { $('#viewTrack').innerHTML = '<p class="msg err">Order not found.</p><button class="btn" onclick="location.reload()">Back to menu</button>'; }
+    return;
+  }
+  if (document.activeElement && $('#viewTrack').contains(document.activeElement)
+      && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+  const [refundRows, feedbackRows] = await Promise.all([
+    api('customer/refunds').catch(() => []), api('customer/feedback').catch(() => [])
+  ]);
+  const orderRefunds = refundRows.filter(r => Number(r.orderId) === Number(o.id));
+  const activeRefund = orderRefunds.some(r => ['PENDING', 'REQUESTED', 'APPROVED', 'PROCESSING'].includes(r.status));
+  const refundHistory = orderRefunds.length ? orderRefunds.map(r => `<div class="msg ${r.status==='REJECTED'?'err':r.status==='REFUNDED'?'good':'info'}">
+    Refund ${esc(r.id)}: <b>${esc(r.status==='REQUESTED'?'PENDING':r.status==='COMPLETED'?'REFUNDED':r.status)}</b> · ${rs(r.amount)}
+    ${r.admin ? `<br>Decision by ${esc(r.admin)} · ${new Date(r.decisionAt).toLocaleString()}` : ''}
+    ${r.decisionReason ? `<br>Admin reason: ${esc(r.decisionReason)}` : ''}
+    </div>`).join('') : '';
+  const canFeedback = ['READY', 'COMPLETED'].includes(o.status);
+  const foodFeedback = canFeedback ? o.items.map(i => {
+    const already = feedbackRows.find(f => f.orderId === o.id && f.type === 'FOOD' && f.itemId === i.itemId);
+    if (already) return `<div class="msg info">${esc(i.name)} rated ${already.rating}/5${already.reply ? ' · Restaurant reply: ' + esc(already.reply) : ''}</div>`;
+    return `<div class="card" id="foodFeedback-${i.itemId}"><b>${esc(i.name)}</b>
+      <div class="two">${ratingSelect('rating','Overall rating')}${ratingSelect('quality','Food quality')}${ratingSelect('taste','Taste')}${ratingSelect('quantity','Quantity')}${ratingSelect('presentation','Presentation')}${ratingSelect('price','Price / value')}</div>
+      <label>Review</label><textarea data-field="review" maxlength="1000" rows="2" placeholder="Share your experience"></textarea>
+      <button class="btn sm" data-food-feedback="${i.itemId}">Submit verified food review</button></div>`;
+  }).join('') : '';
+  const savedServiceFeedback = feedbackRows.find(f => f.orderId === o.id && f.type === 'SERVICE');
+  const serviceFeedback = canFeedback ? (savedServiceFeedback
+    ? `<div class="msg info">Restaurant service feedback submitted · ${savedServiceFeedback.rating}/5${savedServiceFeedback.status ? ' · '+esc(savedServiceFeedback.status) : ''}${savedServiceFeedback.reply ? '<br>Restaurant reply: '+esc(savedServiceFeedback.reply) : ''}</div>`
+    : `<div class="card"><b>Restaurant service and dining experience</b><div class="two">${ratingSelect('serviceRating','Overall service rating')}</div>
+      <textarea id="serviceReview" maxlength="1000" rows="2" placeholder="How was your overall experience?"></textarea>
+      <button class="btn sm" id="serviceFeedback">Submit service feedback</button></div>`) : '';
+  const existingStaffFeedback = feedbackRows.filter(f => f.orderId === o.id && f.type === 'STAFF');
+  const staffFeedback = canFeedback ? `${existingStaffFeedback.map(f=>`<div class="msg info">${esc(f.department)}${f.target?' · '+esc(f.target):''}: ${f.rating}/5 · ${esc(f.review)}${f.status?' · '+esc(f.status):''}${f.reply?'<br>Restaurant reply: '+esc(f.reply):''}</div>`).join('')}
+    <div class="card"><b>Feedback about staff or management</b>
+      <label>Department</label><select id="staffDepartment">
+        <option>Restaurant Owner / Management</option><option>Admin / Customer Support</option><option>Restaurant Staff</option>
+        <option>Kitchen Staff / Chef</option><option>Waiter / Serving Staff</option><option>Delivery Staff</option><option>Cashier / Billing Staff</option>
+      </select><label>Staff member (optional)</label><input id="staffTarget" maxlength="60">
+      <div class="two">${ratingSelect('staffRating','Rating')}</div><textarea id="staffReview" maxlength="1000" rows="2" placeholder="Tell us what happened"></textarea>
+      <button class="btn sm" id="staffFeedback">Submit staff feedback</button></div>` : '';
+  const idx = ['PENDING', 'ACCEPTED', 'PREPARING', 'READY', 'COMPLETED'].indexOf(o.status);
+  const steps = o.status === 'CANCELLED' ? '' : `<div class="steps" style="--p:${o.status === 'COMPLETED' ? 1 : Math.max(0, idx) / 3}">` + STEPS.map(([k, l], i) =>
+    `<div class="step ${idx > i || o.status === 'COMPLETED' ? 'done' : idx === i ? 'now' : ''}"><div class="dot">${idx > i || o.status === 'COMPLETED' ? '✓' : i + 1}</div>${l}</div>`).join('') + '</div>';
+  const [cls, txt] = MSG[o.status] || ['info', o.status];
+  const where = o.type === 'PARCEL' ? '🥡 Parcel' : '🍽️ Table ' + esc(o.table);
+  let pay;
+  if (o.status === 'CANCELLED') pay = '';
+  else if (o.paymentStatus === 'PAID') pay = `<div class="msg good">${o.paymentMethod === 'CASH' ? '💵 Paid in cash' : o.paymentMethod.includes('CARD') ? '💳 Card payment confirmed' : '📱 Online payment confirmed'} ✓${o.paymentMethod === 'CASH' ? `<br><span class="small">Received ${rs(o.cashReceived)} · Change ${rs(o.change)}</span>` : ''}</div>`;
+  else pay = o.paymentMethod === 'CASH'
+    ? `<div class="msg info">💵 Please pay <b>${rs(o.total)}</b> in cash at the counter.</div>`
+    : (o.paymentMethod.includes('CARD') || o.paymentMethod === 'ONLINE')
+    ? `<div class="msg info">💳 Online payment is <b>${esc(o.paymentStatus.toLowerCase())}</b>. Stripe will confirm it automatically after payment.<br><button class="btn sm" id="retryCard" style="margin-top:8px">Continue online payment</button></div>`
+      : (o.paymentMethod === 'EASYPAISA' || o.paymentMethod === 'JAZZCASH')
+        ? (() => {
+            const details = (cfg.walletPayments || {})[o.paymentMethod] || {};
+            return `<div class="msg info"><b>${o.paymentMethod === 'EASYPAISA' ? 'Easypaisa' : 'JazzCash'} transfer</b><br>
+              ${details.accountName ? 'Account name: ' + esc(details.accountName) + '<br>' : ''}Account number: <b>${esc(details.accountNumber || 'Contact restaurant')}</b><br>
+              ${details.instructions ? esc(details.instructions) + '<br>' : ''}Transfer <b>${rs(o.total)}</b> and submit your wallet receipt reference below. Payment is not marked paid until staff verifies it.
+              ${o.paymentReference ? `<div class="small">Submitted reference: <b>${esc(o.paymentReference)}</b> · awaiting verification</div>` : ''}
+              <label for="walletRef">Wallet transaction reference</label><input id="walletRef" maxlength="100" value="${esc(o.paymentReference)}" autocomplete="off">
+              <button class="btn sm" id="submitWalletRef" style="margin-top:8px">${o.paymentReference ? 'Update reference' : 'Submit reference'}</button></div>`;
+          })()
+        : `<div class="msg info">Payment is <b>${esc(o.paymentStatus.toLowerCase())}</b>. The restaurant will confirm it after verification.</div>`;
+  $('#viewTrack').innerHTML = `
+    <div class="card"><div class="row"><h2>Order #${o.id}</h2><span class="pill ${o.status}">${o.status}</span></div>
+      <div class="muted small">${where} · ${new Date(o.createdAt).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}</div>
+      ${steps}<div class="msg ${cls}">${txt}</div>${etaHtml(o)}
+      ${o.type === 'PARCEL' && o.status === 'READY' ? '<div class="msg good">Please collect your parcel from the counter.</div>' : ''}</div>
+    <div class="card"><h3>Bill</h3>
+      ${o.items.map(i => `<div class="row"><span>${i.qty} × ${esc(i.name)}</span><span>${rs(i.lineTotal)}</span></div>`).join('')}
+      <div class="row"><span>Subtotal</span><span>${rs(o.subtotal)}</span></div>
+      <div class="row"><span>Tax (${o.taxPercent}%)</span><span>${rs(o.tax)}</span></div>
+      <div class="row total"><span>Total</span><span>${rs(o.total)}</span></div>
+      <div style="margin-top:8px">${pay}</div>
+      ${o.note ? `<div class="small muted">Note: ${esc(o.note)}</div>` : ''}</div>
+    ${orderRefunds.length || ['PAID','PARTIALLY_REFUNDED'].includes(o.paymentStatus) ? `<div class="card"><h3>Payment refund</h3>
+      <div class="small muted">Refund requests are reviewed by the restaurant admin, who records the decision and reason.</div>${refundHistory}
+      ${activeRefund || !['PAID','PARTIALLY_REFUNDED'].includes(o.paymentStatus) ? '' : `<button class="btn sec" id="requestCustomerRefund" style="margin-top:8px">Request refund</button>`}</div>` : ''}
+    ${canFeedback ? `<div class="card"><h3>Food and restaurant feedback</h3><div class="small muted">Verified order #${o.id}. Food reviews are only accepted for items in this order.</div>${foodFeedback}${serviceFeedback}${staffFeedback}</div>` : ''}
+    <div class="noprint"><button class="btn" id="moreBtn" style="width:100%;margin-bottom:8px">Order more food</button>
+      <button class="btn sec" id="orderChat" style="width:100%;margin-bottom:8px">💬 Contact restaurant about this order</button>
+      ${o.paymentStatus === 'PAID' ? '<button class="btn sec" style="width:100%" onclick="print()">🖨️ Print bill</button>' : ''}</div>`;
+  $('#moreBtn').onclick = () => { show('viewMenu'); renderMenu(); checkSaved(); };
+  const requestCustomerRefund = $('#requestCustomerRefund');
+  if (requestCustomerRefund) requestCustomerRefund.onclick = async () => {
+    const amount = prompt('Refund amount (maximum ' + rs(Math.max(0, o.total - o.refundedAmount)) + '):', String(Math.max(0, o.total - o.refundedAmount)));
+    if (amount === null) return;
+    const reason = prompt('Reason for requesting a refund:');
+    if (reason === null) return;
+    requestCustomerRefund.disabled = true;
+    try { await api('customer/refunds', {orderId:o.id, amount:Number(amount), reason}); toast('Refund request sent to restaurant admin'); await drawTrack(o.id); }
+    catch (e) { toast(e.message); requestCustomerRefund.disabled = false; }
+  };
+  $('#orderChat').onclick = () => { currentChatId = null; currentChatOrderId = o.id; showChat(); };
+  $('#viewTrack').querySelectorAll('[data-food-feedback]').forEach(button => button.onclick = async () => {
+    const itemId = Number(button.dataset.foodFeedback), form = document.getElementById('foodFeedback-' + itemId);
+    const value = field => Number(form.querySelector(`[data-rating="${field}"]`).value);
+    try {
+      await api('customer/feedback', {orderId:o.id, type:'FOOD', itemId, rating:value('rating'), quality:value('quality'), taste:value('taste'), quantity:value('quantity'), presentation:value('presentation'), price:value('price'), review:form.querySelector('[data-field="review"]').value});
+      toast('Verified food feedback submitted'); await drawTrack(o.id);
+    } catch (e) { toast(e.message); }
+  });
+  if ($('#serviceFeedback')) $('#serviceFeedback').onclick = async () => {
+    try { await api('customer/feedback', {orderId:o.id, type:'SERVICE', rating:Number($('#viewTrack [data-rating="serviceRating"]').value), review:$('#serviceReview').value}); toast('Service feedback submitted'); await drawTrack(o.id); }
+    catch (e) { toast(e.message); }
+  };
+  if ($('#staffFeedback')) $('#staffFeedback').onclick = async () => {
+    try { await api('customer/feedback', {orderId:o.id, type:'STAFF', department:$('#staffDepartment').value, target:$('#staffTarget').value, rating:Number($('#viewTrack [data-rating="staffRating"]').value), review:$('#staffReview').value}); toast('Staff feedback submitted'); await drawTrack(o.id); }
+    catch (e) { toast(e.message); }
+  };
+  const retryCard = $('#retryCard');
+  if (retryCard) retryCard.onclick = async () => {
+    retryCard.disabled = true;
+    try { const checkout = await api('orders/' + o.id + '/checkout', {}, 'POST'); location.assign(checkout.url); }
+    catch (e) { toast(e.message); retryCard.disabled = false; }
+  };
+  const submitWalletRef = $('#submitWalletRef');
+  if (submitWalletRef) submitWalletRef.onclick = async () => {
+    submitWalletRef.disabled = true;
+    try { await api('orders/' + o.id + '/payment-reference', {reference: $('#walletRef').value}); await drawTrack(o.id); }
+    catch (e) { toast(e.message); submitWalletRef.disabled = false; }
+  };
+}
+
+const isOpen = o => !((o.status === 'COMPLETED' && o.paymentStatus === 'PAID') || o.status === 'CANCELLED');
+
+async function checkSaved() {
+  const b = $('#trackBanner');
+  if (!me) { b.classList.add('hide'); return; }
+  try {
+    const list = await api('customer/orders');
+    const o = list.find(isOpen);
+    if (!o) { b.classList.add('hide'); return; }
+    b.classList.remove('hide');
+    b.innerHTML = `Order #${o.id} is <b>${o.status}</b>${etaShort(o)}. <a href="#" id="trkLink">Track order</a>`;
+    $('#trkLink').onclick = e => { e.preventDefault(); showTrack(o.id); };
+  } catch (e) { b.classList.add('hide'); }
+}
+
+async function checkNotifications() {
+  if (!me) return;
+  try {
+    const list = await api('customer/notifications');
+    const noticeStorageKey = 'tt_seen_notifications_' + (RID || 'default');
+    let seen = [];
+    try { seen = JSON.parse(localStorage.getItem(noticeStorageKey) || '[]'); } catch (_) {}
+    const fresh = list.filter(n => !seen.includes(`${n.type}:${n.id}:${n.status||n.createdAt}`));
+    if (fresh.length) {
+      const n = fresh[fresh.length - 1];
+      toast(n.type === 'REFUND'
+        ? `Refund for order #${n.orderId}: ${n.status}${n.reason ? ' · ' + n.reason : ''}`
+        : n.type === 'CHAT' ? 'New reply from restaurant: ' + n.message
+        : 'Restaurant replied to your feedback.');
+      seen = seen.concat(fresh.map(n => `${n.type}:${n.id}:${n.status||n.createdAt}`)).slice(-100);
+      localStorage.setItem(noticeStorageKey, JSON.stringify(seen));
+    }
+  } catch (_) {}
+}
+
+async function startCustomerLiveUpdates() {
+  const generation = ++customerLiveGeneration;
+  customerEventRevision = -1;
+  try {
+    const initial = await api('events?since=-1&wait=0');
+    customerEventRevision = initial.revision;
+    await checkNotifications();
+  } catch (e) { toast(e.message); return; }
+  while (token && generation === customerLiveGeneration) {
+    try {
+      const event = await api('events?since=' + customerEventRevision + '&wait=20000');
+      if (!event.changed) continue;
+      customerEventRevision = event.revision;
+      await checkNotifications();
+      if ($('#viewTrack').classList.contains('hide') === false && activeTrackId !== null) await drawTrack(activeTrackId);
+      else if ($('#viewOrders').classList.contains('hide') === false) await showOrders();
+      else if ($('#viewChat').classList.contains('hide') === false) await drawChats();
+      else checkSaved();
+    } catch (e) {
+      if (!token || generation !== customerLiveGeneration) return;
+      await new Promise(resolve => setTimeout(resolve, 1200));
+    }
+  }
+}
+
+async function showOrders(openOnly = false) {
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  show('viewOrders');
+  $('#viewOrders').innerHTML = '<p class="muted">Loading...</p>';
+  let list = [];
+  try { list = await api('customer/orders'); } catch (e) { $('#viewOrders').innerHTML = '<p class="msg err">' + esc(e.message) + '</p>'; return; }
+  let refundRows = [];
+  try { refundRows = await api('customer/refunds'); } catch (_) {}
+  let historyFilter = 'all';
+  let orders = openOnly ? list.filter(isOpen) : list;
+  const notice = openOnly
+    ? '<div class="msg info">You have reached the open-order limit. These include orders waiting for payment, restaurant processing, or completion. Select an order to track it or finish its payment. If a completed order is still unpaid, ask restaurant staff to update it.</div>'
+    : '';
+  const renderHistory = () => {
+    const now = Date.now();
+    const filtered = historyFilter === '24h'
+      ? orders.filter(o => now - o.createdAt <= 24 * 60 * 60 * 1000)
+      : historyFilter === 'open'
+      ? orders.filter(isOpen)
+      : orders;
+    $('#orderHistoryList').innerHTML = filtered.length ? filtered.map(o => `<div class="card" style="cursor:pointer" data-o="${o.id}">
+      <div class="row"><b>Order #${o.id}</b><b>${rs(o.total)}</b></div>
+      <div class="muted small">${o.type === 'PARCEL' ? '🥡 Parcel' : '🍽️ Table ' + esc(o.table)} · ${new Date(o.createdAt).toLocaleString()}</div>
+      <span class="pill ${o.status}">${o.status}</span> <span class="pill ${o.paymentStatus}">${o.paymentStatus}</span><span class="small">${etaShort(o)}</span>
+      ${refundRows.filter(r=>Number(r.orderId)===Number(o.id)).map(r=>`<div class="msg ${r.status==='REJECTED'?'err':r.status==='REFUNDED'?'good':'info'}">Refund: ${esc(r.status==='REQUESTED'?'PENDING':r.status==='COMPLETED'?'REFUNDED':r.status)}${r.decisionReason?' · '+esc(r.decisionReason):''}</div>`).join('')}</div>`).join('')
+      : '<div class="card muted">No orders in this filter.</div>';
+    $('#orderHistoryList').querySelectorAll('[data-o]').forEach(c => c.onclick = () => showTrack(+c.dataset.o));
+  };
+  $('#viewOrders').innerHTML = '<div class="row"><h2>' + (openOnly ? 'Open Orders' : 'My Orders') + '</h2><button class="btn sec sm" id="ordBack">← Menu</button></div>' +
+    notice +
+    (!openOnly ? '<div class="chips"><button class="chip on" data-hf="all">All</button><button class="chip" data-hf="24h">Last 24 hours</button><button class="chip" data-hf="open">Open</button></div>' : '') +
+    '<div id="orderHistoryList"></div>';
+  $('#ordBack').onclick = () => { show('viewMenu'); renderMenu(); checkSaved(); };
+  $('#viewOrders').querySelectorAll('[data-hf]').forEach(b => b.onclick = () => {
+    historyFilter = b.dataset.hf;
+    $('#viewOrders').querySelectorAll('[data-hf]').forEach(x => x.classList.toggle('on', x === b));
+    renderHistory();
+  });
+  renderHistory();
+}
+
+async function showChat() {
+  if (!me) { afterLogin = () => showChat(); openAuth('login', 'Login to message this restaurant.'); return; }
+  clearInterval(pollTimer); pollTimer = null;
+  show('viewChat');
+  await drawChats();
+}
+async function drawChats() {
+  if (document.activeElement && $('#viewChat').contains(document.activeElement)
+      && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+  try {
+    const [chats, latest] = await Promise.all([api('chat'), api('config')]);
+    for (const chat of chats) {
+      const last = (chat.messages||[]).slice(-1)[0];
+      if (customerChatSeen && last && last.role !== 'CUSTOMER' && last.createdAt > (customerChatLatest[chat.id]||0))
+        toast('New reply from restaurant staff');
+      customerChatLatest[chat.id] = last ? last.createdAt : 0;
+    }
+    customerChatSeen = true;
+    const active = chats.find(c => c.id === currentChatId);
+    const contacts = [['Restaurant',latest.phone],['Owner',latest.ownerPhone],['Customer support',latest.supportPhone],['Kitchen',latest.kitchenPhone],['Service',latest.servicePhone]].filter(([,n])=>n)
+      .map(([label,n])=>`<div><a href="tel:${encodeURIComponent(n)}">${esc(label)}: ${esc(n)}</a></div>`).join('');
+    $('#viewChat').innerHTML = `<div class="row"><h2>Contact ${esc(latest.restaurantName)}</h2><button class="btn sec sm" id="chatBack">← Back</button></div>
+      <div class="card"><h3>Restaurant contacts</h3>${contacts||'<span class="muted">No phone contacts have been added.</span>'}</div>
+      <div class="card"><h3>Your conversations</h3>${chats.length ? chats.map(c=>`<button class="btn sec sm" data-chat-select="${esc(c.id)}">${esc(c.id)} · ${esc(c.department)}${c.orderId?' · Order #'+c.orderId:''} · ${(c.messages||[]).length} messages</button>`).join(' ') : '<span class="muted">Start a conversation below.</span>'}</div>
+      ${active ? `<div class="card"><h3>${esc(active.id)} · ${esc(active.department)}</h3><div>${(active.messages||[]).map(m=>`<div class="msg ${m.role==='CUSTOMER'?'info':'good'}"><b>${esc(m.sender)}:</b> ${esc(m.text)}<div class="small">${new Date(m.createdAt).toLocaleString()}</div></div>`).join('')}</div></div>` : ''}
+      <div class="card"><h3>${active?'Reply to restaurant':'Start a conversation'}</h3>
+        ${active?'':`<label for="chatDepartment">Topic</label><select id="chatDepartment"><option value="GENERAL">General / restaurant management</option><option value="FOOD">Food quality / kitchen</option><option value="REFUND">Refund</option><option value="PAYMENT">Payment / billing</option><option value="DELIVERY">Delivery</option><option value="SERVICE">Staff / service</option></select>
+        <label for="chatOrderId">Order ID (optional)</label><input id="chatOrderId" inputmode="numeric" value="${currentChatOrderId||''}" placeholder="Order number">`}
+        <label for="chatMessage">Message</label><textarea id="chatMessage" maxlength="2000" rows="3" placeholder="Type your question or complaint"></textarea>
+        <div id="chatErr" class="msg err hide"></div><button class="btn" id="chatSend">Send message</button></div>`;
+    $('#chatBack').onclick = () => { show('viewMenu'); renderMenu(); };
+    $('#viewChat').querySelectorAll('[data-chat-select]').forEach(b=>b.onclick=()=>{currentChatId=b.dataset.chatSelect;drawChats();});
+    $('#chatSend').onclick = async () => {
+      const message = $('#chatMessage').value.trim(); if (!message) { $('#chatErr').textContent='Enter a message first'; $('#chatErr').classList.remove('hide'); return; }
+      const button = $('#chatSend'); button.disabled = true;
+      try {
+        const path = currentChatId ? `chat/${encodeURIComponent(currentChatId)}/messages` : 'chat';
+        const data = await api(path, {message, department:$('#chatDepartment')?.value||'', orderId:currentChatOrderId||Number($('#chatOrderId')?.value||0)});
+        if (!currentChatId) currentChatId = data.id;
+        currentChatOrderId = 0; toast('Message sent'); await drawChats();
+      } catch (e) { $('#chatErr').textContent=e.message; $('#chatErr').classList.remove('hide'); button.disabled=false; }
+    };
+  } catch (e) { $('#viewChat').innerHTML = `<p class="msg err">${esc(e.message)}</p><button class="btn sec" id="chatBack">Back</button>`; $('#chatBack').onclick=()=>show('viewMenu'); }
+}
+
+// ---------- boot ----------
+function updateNetworkBanner(event) {
+  $('#networkBanner').classList.toggle('hide', navigator.onLine);
+  if (event && event.type === 'online') toast('Internet connection restored');
+}
+window.addEventListener('offline', updateNetworkBanner);
+window.addEventListener('online', updateNetworkBanner);
+$('#networkRetry').onclick = () => location.reload();
+updateNetworkBanner();
+
+(async function () {
+  try {
+    [cfg, menu] = await Promise.all([api('config'), api('menu')]);
+  } catch (e) {
+    $('#bootLoading').classList.add('hide');
+    $('#viewStart').innerHTML = `<p class="msg err">${esc(e.message)} <button type="button" class="btn sm sec" onclick="location.reload()">Retry</button></p>`;
+    show('viewStart');
+    return;
+  }
+  $('#bootLoading').classList.add('hide');
+  if (token) { try { me = (await api('customer/me')).customer; } catch (e) { token = null; localStorage.removeItem('tt_ctoken'); } }
+  updateHeader();
+  if (me) startCustomerLiveUpdates();
+  applyCustomerTheme(customerTheme);
+  try { const base = (await api('qr-base')).baseUrl; const mu = base + '/' + (rq ? '?' + rq + '&mode=parcel' : '?mode=parcel'), q = qrcode(0, 'M'); q.addData(mu); q.make();
+    $('#menuQrImg').src = q.createDataURL(6, 2); } catch (_) { $('#menuQrCard').classList.add('hide'); }
+  $('#rname').textContent = cfg.restaurantName; $('#posterLink').href = 'menu-qr.html' + (rq ? '?' + rq : ''); document.title = cfg.restaurantName + ' - Order Food';
+
+  const t = parseInt(params.get('table')), k = params.get('k') || '';
+  if (params.get('table')) {
+    // opened from a table QR: check that the QR is genuine
+    try {
+      await api('table?no=' + t + '&k=' + encodeURIComponent(k));
+      setMode('DINE_IN', String(t), k); return;
+    } catch (e) {
+      $('#startErr').textContent = e.message; $('#startErr').classList.remove('hide'); show('viewStart'); return;
+    }
+  }
+  if (params.get('mode') === 'parcel') { setMode('PARCEL'); return; }   // parcel QR / link: always opens the parcel menu directly
+  const paidOrder = parseInt(params.get('orderId'));
+  if (me && paidOrder && ['success', 'cancel'].includes(params.get('payment'))) { showTrack(paidOrder); return; }
+  let saved = null;
+  try { saved = JSON.parse(sessionStorage.getItem('tt_mode')); } catch (_) {}
+  if (saved && saved.mode === 'PARCEL') { setMode('PARCEL'); return; }
+  if (saved && saved.mode === 'DINE_IN' && saved.table && saved.tableKey) {
+    try { await api('table?no=' + encodeURIComponent(saved.table) + '&k=' + encodeURIComponent(saved.tableKey)); setMode('DINE_IN', saved.table, saved.tableKey); return; } catch (_) {}
+  }
+  browse();   // General restaurant QR: restaurant-specific pamphlet and item list open immediately.
+})();
+</script>
+</body>
+</html>

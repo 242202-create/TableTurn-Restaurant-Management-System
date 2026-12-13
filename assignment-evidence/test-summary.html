@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>TableTurn JUnit Evidence</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 40px; color: #18212f; }
+    h1 { color: #b85c00; }
+    table { border-collapse: collapse; width: 100%; max-width: 900px; }
+    th, td { border: 1px solid #ccd4df; padding: 11px; text-align: left; }
+    th { background: #1f497d; color: white; }
+    .pass { color: #147a39; font-weight: bold; }
+    .fail { color: #b42318; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>TableTurn JUnit / Surefire Evidence</h1>
+  <p>Surefire results from the local Maven run on 13 December 2026.</p>
+  <table>
+    <tr><th>Test suite</th><th>Tests</th><th>Failures</th><th>Errors</th><th>Status</th></tr>
+    <tr><td>AccountSecurityTest</td><td>4</td><td>0</td><td>0</td><td class="pass">PASS</td></tr>
+    <tr><td>AutoSaveServiceTest</td><td>1</td><td>0</td><td>0</td><td class="pass">PASS</td></tr>
+    <tr><td>BillCalculatorTest</td><td>4</td><td>0</td><td>0</td><td class="pass">PASS</td></tr>
+    <tr><td>CashPaymentStrategyTest</td><td>4</td><td>0</td><td>0</td><td class="pass">PASS</td></tr>
+    <tr><td>DomainSerializationTest</td><td>4</td><td>0</td><td>0</td><td class="pass">PASS</td></tr>
+    <tr><td>GroqAiServiceTest</td><td>9</td><td>0</td><td>0</td><td class="pass">PASS</td></tr>
+    <tr><td>JsonTest</td><td>3</td><td>0</td><td>0</td><td class="pass">PASS</td></tr>
+    <tr><td>MainApiIntegrationTest</td><td>6</td><td>0</td><td>0</td><td class="pass">PASS</td></tr>
+    <tr><td>MenuItemTest</td><td>3</td><td>0</td><td>0</td><td class="pass">PASS</td></tr>
+    <tr><td>OrderInvariantTest</td><td>1</td><td>0</td><td>0</td><td class="pass">PASS</td></tr>
+    <tr><td>OrderStateTest</td><td>4</td><td>0</td><td>0</td><td class="pass">PASS</td></tr>
+    <tr><td>OrderWorkflowTest</td><td>3</td><td>0</td><td>0</td><td class="pass">PASS</td></tr>
+    <tr><td>PublicApiDocumentationTest</td><td>1</td><td>0</td><td>0</td><td class="pass">PASS</td></tr>
+    <tr><td>SourceHygieneTest</td><td>1</td><td>0</td><td>0</td><td class="pass">PASS</td></tr>
+    <tr><td>UnusedCodeAuditTest</td><td>1</td><td>0</td><td>0</td><td class="pass">PASS</td></tr>
+    <tr><td>StaffSwingControllerTest</td><td>1</td><td>0</td><td>0</td><td class="pass">PASS</td></tr>
+    <tr><td>StoreCoverageTest</td><td>7</td><td>0</td><td>0</td><td class="pass">PASS</td></tr>
+    <tr><td>StoreTest</td><td>10</td><td>0</td><td>0</td><td class="pass">PASS</td></tr>
+    <tr><td>StripeGatewayTest</td><td>4</td><td>0</td><td>0</td><td class="pass">PASS</td></tr>
+    <tr><th>Total tests</th><th>71</th><th>0</th><th>0</th><th class="pass">TESTS PASSED</th></tr>
+  </table>
+  <p class="fail">Overall <code>mvn clean verify</code> failed at the JaCoCo gate:
+    69.32% line coverage (2,122 / 3,064), below the configured 70% minimum.</p>
+</body>
+</html>

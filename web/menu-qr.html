@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Menu QR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Fraunces:opsz,wght@9..144,400..700&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="global-theme.css">
+<script src="global-theme.js"></script>
+<style>
+body{padding:clamp(12px,4vw,28px);text-align:center}
+.poster{width:100%;max-width:440px;margin:0 auto;background:var(--card);border-radius:var(--r-lg);overflow:hidden;border:1px solid var(--line);box-shadow:var(--sh-float)}
+.poster-head{position:relative;color:#f6efe6;padding:30px 20px 26px;background:radial-gradient(120% 90% at 50% 0%,rgba(212,164,83,.22),transparent 60%),var(--night);border-bottom:2px solid var(--saffron)}
+.poster h1{margin:0;font-size:clamp(1.9rem,8vw,2.5rem);color:#fff}
+#tg{margin:6px 0 0;opacity:.85}
+.poster-body{padding:20px clamp(16px,5vw,28px) 24px}
+.poster-body p{margin:6px 0;color:var(--muted)}
+.poster-call{font-family:var(--display);font-weight:600;font-size:1.4rem;color:var(--ink)!important}
+#qr{display:block;width:100%;max-width:280px;height:auto;margin:14px auto;padding:12px;background:#fff;border:1px solid var(--line2);border-radius:16px}
+#pamphletPreview{width:100%;max-width:360px;max-height:520px;object-fit:contain;border-radius:10px;border:1px solid var(--line);margin:14px auto}
+#lg{border-color:var(--saffron)!important}
+.poster-modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;text-align:left}
+.poster-modes p{margin:0;padding:12px;border-radius:14px;background:var(--saffron-soft);color:var(--ink);font-size:.88rem;border:1px solid color-mix(in srgb,var(--saffron) 30%,transparent)}
+.poster-modes b{display:block;margin-bottom:2px}
+.print-btn{margin-top:18px}
+@media(max-width:420px){.poster-modes{grid-template-columns:1fr}}
+@media print{.print-btn{display:none}.poster{box-shadow:none;border:2px solid #000}.poster-head{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body>
+<div class="poster">
+  <div class="poster-head">
+    <img id="lg" alt="" style="display:none;width:84px;height:84px;object-fit:cover;border-radius:50%;margin:0 auto 10px;border:3px solid">
+    <h1 id="rn">Restaurant</h1>
+    <p id="tg"></p>
+  </div>
+  <div class="poster-body">
+    <img id="pamphletPreview" alt="Restaurant menu pamphlet" style="display:none">
+    <p class="poster-call">Scan to see our menu &amp; order</p>
+    <img id="qr" alt="Menu QR">
+    <p id="qrError" style="display:none;color:var(--bad)"></p>
+    <p class="small">Point your phone camera at the code. Camera permission is only needed when scanning dine-in table QR codes.</p>
+    <div class="poster-modes">
+      <p><b>🥡 Parcel</b>This poster directly opens Parcel ordering.</p>
+      <p><b>🍽️ Dine-in</b>Choose Dine-In, then scan the table QR or enter its table number and code.</p>
+    </div>
+  </div>
+</div>
+<button class="btn print-btn" onclick="window.print()">🖨️ Print poster</button>
+<script src="qrcode.js"></script>
+<script>
+(async function () {
+  const R = new URLSearchParams(location.search).get('r') || '', rq = R && R !== 'default' ? 'r=' + encodeURIComponent(R) : '';
+  const get = async path => {
+    const response = await fetch(path), data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Could not load restaurant details');
+    return data;
+  };
+  try {
+    const [base, c] = await Promise.all([
+      get('/api/qr-base' + (rq ? '?' + rq : '')),
+      get('/api/config' + (rq ? '?' + rq : ''))
+    ]);
+    const url = base.baseUrl + '/' + (rq ? '?' + rq + '&mode=parcel' : '?mode=parcel');
+    const q = qrcode(0, 'M'); q.addData(url); q.make();
+    document.getElementById('qr').src = q.createDataURL(8, 2);
+    if (c.restaurantName) { document.getElementById('rn').textContent = c.restaurantName; document.title = c.restaurantName + ' - Menu QR'; }
+    if (c.tagline) document.getElementById('tg').textContent = c.tagline;
+    if (c.hasLogo) { const l = document.getElementById('lg'); l.src = '/api/img/logo?' + (rq ? rq + '&' : '') + 'v=' + c.logoVer; l.style.display = 'block'; }
+    if (c.hasPamphlet) { const p = document.getElementById('pamphletPreview'); p.src = '/api/img/pamphlet?' + (rq ? rq + '&' : '') + 'v=' + c.pamphletVer; p.style.display = 'block'; }
+  } catch (e) {
+    const error = document.getElementById('qrError');
+    error.textContent = 'Could not generate the menu QR: ' + e.message;
+    error.style.display = 'block';
+  }
+})();
+</script>
+</body></html>

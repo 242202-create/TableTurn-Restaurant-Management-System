@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AccountSecurity.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">TableTurn</a> &gt; <a href="index.source.html" class="el_package">tableturn</a> &gt; <span class="el_source">AccountSecurity.java</span></div><h1>AccountSecurity.java</h1><pre class="source lang-java linenums">package tableturn;
+
+import java.nio.charset.StandardCharsets;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
+
+/**
+ * Centralizes account password and phone validation rules.
+ */
+final class AccountSecurity {
+    private static final int PBKDF2_ITERATIONS = 120_000;
+    private static final int PBKDF2_BITS = 256;
+    private static final int MIN_PASSWORD_LENGTH = 6;
+    private static final int MAX_PASSWORD_LENGTH = 64;
+
+    private AccountSecurity() {
+    }
+
+    /**
+     * Hashes a password using the application's PBKDF2 policy.
+     *
+     * @param password clear-text password
+     * @param salt random password salt
+     * @return hexadecimal password hash
+     */
+    static String hashPassword(String password, byte[] salt) {
+        try {
+<span class="fc" id="L28">            SecretKeyFactory factory = SecretKeyFactory.getInstance(&quot;PBKDF2WithHmacSHA256&quot;);</span>
+<span class="fc" id="L29">            byte[] encoded = factory.generateSecret(new PBEKeySpec(</span>
+<span class="fc" id="L30">                    password.toCharArray(), salt, PBKDF2_ITERATIONS, PBKDF2_BITS)).getEncoded();</span>
+<span class="fc" id="L31">            return toHex(encoded);</span>
+<span class="nc" id="L32">        } catch (Exception exception) {</span>
+<span class="nc" id="L33">            throw new IllegalStateException(&quot;Could not derive account password hash&quot;, exception);</span>
+        }
+    }
+
+    /**
+     * Converts hexadecimal storage data to bytes.
+     *
+     * @param value hexadecimal string
+     * @return decoded bytes
+     */
+    static byte[] decodeHex(String value) {
+<span class="fc" id="L44">        byte[] bytes = new byte[value.length() / 2];</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">        for (int index = 0; index &lt; bytes.length; index++) {</span>
+<span class="fc" id="L46">            bytes[index] = (byte) Integer.parseInt(</span>
+<span class="fc" id="L47">                    value.substring(2 * index, 2 * index + 2), 16);</span>
+        }
+<span class="fc" id="L49">        return bytes;</span>
+    }
+
+    /**
+     * Normalizes Pakistani mobile numbers to 0300... format.
+     *
+     * @param raw supplied phone number
+     * @return normalized phone number
+     * @throws ApiException when the phone number is invalid
+     */
+    static String normalizePhone(String raw) {
+<span class="fc bfc" id="L60" title="All 2 branches covered.">        String digits = raw == null ? &quot;&quot; : raw.replaceAll(&quot;\\D&quot;, &quot;&quot;);</span>
+<span class="pc bpc" id="L61" title="1 of 4 branches missed.">        if (digits.startsWith(&quot;92&quot;) &amp;&amp; digits.length() == 12) {</span>
+<span class="fc" id="L62">            digits = &quot;0&quot; + digits.substring(2);</span>
+        }
+<span class="pc bpc" id="L64" title="3 of 4 branches missed.">        if (digits.length() == 10 &amp;&amp; digits.startsWith(&quot;3&quot;)) {</span>
+<span class="nc" id="L65">            digits = &quot;0&quot; + digits;</span>
+        }
+<span class="fc bfc" id="L67" title="All 2 branches covered.">        if (!digits.matches(&quot;03\\d{9}&quot;)) {</span>
+<span class="fc" id="L68">            throw new ApiException(400, &quot;Enter a valid mobile number like 03001234567&quot;);</span>
+        }
+<span class="fc" id="L70">        return digits;</span>
+    }
+
+    /**
+     * Checks the password length policy.
+     *
+     * @param password password to validate
+     * @throws ApiException when the password is outside the allowed range
+     */
+    static void validatePassword(String password) {
+<span class="fc bfc" id="L80" title="All 2 branches covered.">        if (password.length() &lt; MIN_PASSWORD_LENGTH) {</span>
+<span class="fc" id="L81">            throw new ApiException(400, &quot;Password must be at least 6 characters&quot;);</span>
+        }
+<span class="fc bfc" id="L83" title="All 2 branches covered.">        if (password.length() &gt; MAX_PASSWORD_LENGTH) {</span>
+<span class="fc" id="L84">            throw new ApiException(400, &quot;Password is too long (max 64)&quot;);</span>
+        }
+<span class="fc" id="L86">    }</span>
+
+    /**
+     * Compares two password hashes in constant time.
+     *
+     * @param expected stored hash
+     * @param actual calculated hash
+     * @return true when hashes match
+     */
+    static boolean hashesMatch(String expected, String actual) {
+<span class="fc" id="L96">        return java.security.MessageDigest.isEqual(</span>
+<span class="fc" id="L97">                expected.getBytes(StandardCharsets.UTF_8),</span>
+<span class="fc" id="L98">                actual.getBytes(StandardCharsets.UTF_8));</span>
+    }
+
+    private static String toHex(byte[] bytes) {
+<span class="fc" id="L102">        StringBuilder result = new StringBuilder(bytes.length * 2);</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        for (byte value : bytes) {</span>
+<span class="fc" id="L104">            result.append(String.format(&quot;%02x&quot;, value &amp; 0xff));</span>
+        }
+<span class="fc" id="L106">        return result.toString();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

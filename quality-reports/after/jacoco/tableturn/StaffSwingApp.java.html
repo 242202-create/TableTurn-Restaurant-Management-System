@@ -1,0 +1,292 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>StaffSwingApp.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">TableTurn</a> &gt; <a href="index.source.html" class="el_package">tableturn</a> &gt; <span class="el_source">StaffSwingApp.java</span></div><h1>StaffSwingApp.java</h1><pre class="source lang-java linenums">package tableturn;
+
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.border.MatteBorder;
+import javax.swing.plaf.basic.BasicButtonUI;
+import java.awt.*;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.util.List;
+
+/** Small Java Swing staff dashboard that delegates business operations to Store. */
+public final class StaffSwingApp extends JFrame {
+    // Same palette as the web UI (web/style.css): espresso header, maroon actions, brushed gold, warm ivory.
+<span class="nc" id="L15">    private static final Color MAROON = new Color(0x7B1E2B);</span>
+<span class="nc" id="L16">    private static final Color NIGHT = new Color(0x2A1A1D);</span>
+<span class="nc" id="L17">    private static final Color GOLD = new Color(0xB8893B);</span>
+<span class="nc" id="L18">    private static final Color BLUE = new Color(0x3B5F8A);</span>
+<span class="nc" id="L19">    private static final Color GREEN = new Color(0x3D7A57);</span>
+<span class="nc" id="L20">    private static final Color RED = new Color(0xB3261E);</span>
+<span class="nc" id="L21">    private static final Color BG = new Color(0xF6F2EA);</span>
+<span class="nc" id="L22">    private static final Color CARD = new Color(0xFFFDF9);</span>
+<span class="nc" id="L23">    private static final Color INK = new Color(0x1F1A17);</span>
+<span class="nc" id="L24">    private static final Color MUTED = new Color(0x6F655C);</span>
+<span class="nc" id="L25">    private static final Color LINE = new Color(0xE7DFD2);</span>
+<span class="nc" id="L26">    private static final Color ON_NIGHT = new Color(0xD9CBB8);</span>
+    private static final String SERIF = &quot;Georgia&quot;;
+    private static final String FONT = &quot;Segoe UI&quot;;
+
+<span class="nc" id="L30">    private final DefaultListModel&lt;String&gt; orderModel = new DefaultListModel&lt;&gt;();</span>
+<span class="nc" id="L31">    private final JList&lt;String&gt; orderList = new JList&lt;&gt;(orderModel);</span>
+<span class="nc" id="L32">    private final JLabel statusLabel = new JLabel();</span>
+<span class="nc" id="L33">    private final StaffSwingController controller = new StaffSwingController(Store.I);</span>
+<span class="nc" id="L34">    private final ChangeObserver changeObserver =</span>
+<span class="nc" id="L35">            revision -&gt; SwingUtilities.invokeLater(this::refreshOrders);</span>
+    private Store.Session session;
+
+    /** Creates and displays the TableTurn Java Swing staff screen. */
+    public StaffSwingApp() {
+<span class="nc" id="L40">        super(&quot;TableTurn - Java Swing Staff Dashboard&quot;);</span>
+<span class="nc" id="L41">        setDefaultCloseOperation(EXIT_ON_CLOSE);</span>
+<span class="nc" id="L42">        setSize(880, 560);</span>
+<span class="nc" id="L43">        setMinimumSize(new Dimension(680, 420));</span>
+<span class="nc" id="L44">        setLocationRelativeTo(null);</span>
+<span class="nc" id="L45">        JPanel root = new JPanel(new BorderLayout());</span>
+<span class="nc" id="L46">        root.setBackground(BG);</span>
+<span class="nc" id="L47">        root.add(createHeader(), BorderLayout.NORTH);</span>
+<span class="nc" id="L48">        root.add(createOrderPanel(), BorderLayout.CENTER);</span>
+<span class="nc" id="L49">        root.add(createActions(), BorderLayout.SOUTH);</span>
+<span class="nc" id="L50">        setContentPane(root);</span>
+<span class="nc" id="L51">        controller.addChangeObserver(changeObserver);</span>
+<span class="nc" id="L52">        addWindowListener(new WindowAdapter() {</span>
+            @Override
+            public void windowClosed(WindowEvent event) {
+<span class="nc" id="L55">                controller.removeChangeObserver(changeObserver);</span>
+<span class="nc" id="L56">            }</span>
+        });
+<span class="nc" id="L58">        refreshOrders();</span>
+<span class="nc" id="L59">    }</span>
+
+    private JPanel createHeader() {
+<span class="nc" id="L62">        JPanel header = new JPanel(new BorderLayout(16, 0));</span>
+<span class="nc" id="L63">        header.setBackground(NIGHT);</span>
+
+<span class="nc" id="L65">        JPanel brand = new JPanel(new GridLayout(2, 1));</span>
+<span class="nc" id="L66">        brand.setOpaque(false);</span>
+<span class="nc" id="L67">        JLabel product = headerLabel(&quot;TableTurn&quot;);</span>
+<span class="nc" id="L68">        product.setForeground(GOLD);</span>
+<span class="nc" id="L69">        JLabel title = new JLabel(&quot;Kitchen orders&quot;);</span>
+<span class="nc" id="L70">        title.setForeground(Color.WHITE);</span>
+<span class="nc" id="L71">        title.setFont(new Font(SERIF, Font.BOLD, 24));</span>
+<span class="nc" id="L72">        brand.add(product);</span>
+<span class="nc" id="L73">        brand.add(title);</span>
+<span class="nc" id="L74">        header.add(brand, BorderLayout.WEST);</span>
+<span class="nc" id="L75">        header.add(createLoginRow(), BorderLayout.EAST);</span>
+
+<span class="nc" id="L77">        header.setBorder(BorderFactory.createCompoundBorder(</span>
+                new MatteBorder(0, 0, 2, 0, GOLD), new EmptyBorder(14, 18, 14, 18)));
+<span class="nc" id="L79">        return header;</span>
+    }
+
+    private JPanel createLoginRow() {
+<span class="nc" id="L83">        JPanel panel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 6));</span>
+<span class="nc" id="L84">        panel.setOpaque(false);</span>
+<span class="nc" id="L85">        JTextField username = styledField(new JTextField(&quot;admin&quot;, 10));</span>
+<span class="nc" id="L86">        JPasswordField password = styledField(new JPasswordField(10));</span>
+<span class="nc" id="L87">        JButton login = button(&quot;Log in&quot;, GOLD, Color.WHITE);</span>
+<span class="nc" id="L88">        login.addActionListener(event -&gt; login(username.getText(), new String(password.getPassword())));</span>
+<span class="nc" id="L89">        password.addActionListener(event -&gt; login.doClick());</span>
+<span class="nc" id="L90">        panel.add(headerLabel(&quot;Username&quot;));</span>
+<span class="nc" id="L91">        panel.add(username);</span>
+<span class="nc" id="L92">        panel.add(headerLabel(&quot;Password&quot;));</span>
+<span class="nc" id="L93">        panel.add(password);</span>
+<span class="nc" id="L94">        panel.add(login);</span>
+<span class="nc" id="L95">        return panel;</span>
+    }
+
+    private JPanel createOrderPanel() {
+<span class="nc" id="L99">        orderList.setCellRenderer(new OrderRenderer());</span>
+<span class="nc" id="L100">        orderList.setBackground(BG);</span>
+<span class="nc" id="L101">        orderList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);</span>
+<span class="nc" id="L102">        orderList.setFixedCellHeight(60);</span>
+<span class="nc" id="L103">        JScrollPane scroll = new JScrollPane(orderList);</span>
+<span class="nc" id="L104">        scroll.setBorder(BorderFactory.createEmptyBorder());</span>
+<span class="nc" id="L105">        scroll.getViewport().setBackground(BG);</span>
+
+<span class="nc" id="L107">        statusLabel.setForeground(MUTED);</span>
+<span class="nc" id="L108">        statusLabel.setFont(new Font(FONT, Font.PLAIN, 13));</span>
+<span class="nc" id="L109">        statusLabel.setBorder(new EmptyBorder(0, 2, 8, 0));</span>
+
+<span class="nc" id="L111">        JPanel panel = new JPanel(new BorderLayout());</span>
+<span class="nc" id="L112">        panel.setBackground(BG);</span>
+<span class="nc" id="L113">        panel.setBorder(new EmptyBorder(14, 18, 6, 18));</span>
+<span class="nc" id="L114">        panel.add(statusLabel, BorderLayout.NORTH);</span>
+<span class="nc" id="L115">        panel.add(scroll, BorderLayout.CENTER);</span>
+<span class="nc" id="L116">        return panel;</span>
+    }
+
+    private JPanel createActions() {
+<span class="nc" id="L120">        JPanel panel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 12));</span>
+<span class="nc" id="L121">        panel.setBackground(CARD);</span>
+<span class="nc" id="L122">        panel.setBorder(new MatteBorder(1, 0, 0, 0, LINE));</span>
+<span class="nc" id="L123">        JButton refresh = button(&quot;Refresh&quot;, CARD, INK);</span>
+<span class="nc" id="L124">        refresh.setBorder(BorderFactory.createCompoundBorder(</span>
+<span class="nc" id="L125">                BorderFactory.createLineBorder(new Color(0xD6CAB7), 1, true), new EmptyBorder(8, 16, 8, 16)));</span>
+<span class="nc" id="L126">        JButton preparing = button(&quot;Start preparing&quot;, BLUE, Color.WHITE);</span>
+<span class="nc" id="L127">        JButton ready = button(&quot;Mark ready&quot;, MAROON, Color.WHITE);</span>
+<span class="nc" id="L128">        refresh.addActionListener(event -&gt; refreshOrders());</span>
+<span class="nc" id="L129">        preparing.addActionListener(event -&gt; moveSelected(&quot;PREPARING&quot;));</span>
+<span class="nc" id="L130">        ready.addActionListener(event -&gt; moveSelected(&quot;READY&quot;));</span>
+<span class="nc" id="L131">        panel.add(refresh);</span>
+<span class="nc" id="L132">        panel.add(preparing);</span>
+<span class="nc" id="L133">        panel.add(ready);</span>
+<span class="nc" id="L134">        return panel;</span>
+    }
+
+    private static JButton button(String text, Color background, Color foreground) {
+<span class="nc" id="L138">        JButton button = new JButton(text);</span>
+<span class="nc" id="L139">        button.setUI(new BasicButtonUI()); // lets the colours show on every look-and-feel</span>
+<span class="nc" id="L140">        button.setBackground(background);</span>
+<span class="nc" id="L141">        button.setForeground(foreground);</span>
+<span class="nc" id="L142">        button.setFont(new Font(FONT, Font.BOLD, 13));</span>
+<span class="nc" id="L143">        button.setFocusPainted(false);</span>
+<span class="nc" id="L144">        button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));</span>
+<span class="nc" id="L145">        button.setBorder(new EmptyBorder(9, 16, 9, 16));</span>
+<span class="nc" id="L146">        return button;</span>
+    }
+
+    private static &lt;T extends JTextField&gt; T styledField(T field) {
+<span class="nc" id="L150">        field.setFont(new Font(FONT, Font.PLAIN, 13));</span>
+<span class="nc" id="L151">        field.setBorder(BorderFactory.createCompoundBorder(</span>
+<span class="nc" id="L152">                BorderFactory.createLineBorder(new Color(0x5A4146), 1, true), new EmptyBorder(6, 8, 6, 8)));</span>
+<span class="nc" id="L153">        return field;</span>
+    }
+
+    private static JLabel headerLabel(String text) {
+<span class="nc" id="L157">        JLabel label = new JLabel(text);</span>
+<span class="nc" id="L158">        label.setForeground(ON_NIGHT);</span>
+<span class="nc" id="L159">        label.setFont(new Font(FONT, Font.PLAIN, 12));</span>
+<span class="nc" id="L160">        return label;</span>
+    }
+
+    private void login(String username, String password) {
+        try {
+<span class="nc" id="L165">            session = controller.login(username.trim(), password);</span>
+<span class="nc" id="L166">            JOptionPane.showMessageDialog(this, &quot;Login successful&quot;);</span>
+<span class="nc" id="L167">            refreshOrders();</span>
+<span class="nc" id="L168">        } catch (ApiException e) {</span>
+<span class="nc" id="L169">            JOptionPane.showMessageDialog(this, e.getMessage(), &quot;Login failed&quot;, JOptionPane.ERROR_MESSAGE);</span>
+<span class="nc" id="L170">        }</span>
+<span class="nc" id="L171">    }</span>
+
+    private void refreshOrders() {
+<span class="nc" id="L174">        orderModel.clear();</span>
+<span class="nc bnc" id="L175" title="All 2 branches missed.">        if (session == null) {</span>
+<span class="nc" id="L176">            statusLabel.setText(&quot;Log in with a staff account to see orders.&quot;);</span>
+<span class="nc" id="L177">            orderModel.addElement(&quot;Login required&quot;);</span>
+<span class="nc" id="L178">            return;</span>
+        }
+<span class="nc" id="L180">        List&lt;Object&gt; orders = controller.staffOrders();</span>
+<span class="nc bnc" id="L181" title="All 2 branches missed.">        for (Object object : orders) {</span>
+<span class="nc bnc" id="L182" title="All 2 branches missed.">            if (object instanceof java.util.Map) {</span>
+<span class="nc" id="L183">                java.util.Map&lt;?, ?&gt; order = (java.util.Map&lt;?, ?&gt;) object;</span>
+<span class="nc" id="L184">                orderModel.addElement(&quot;#&quot; + order.get(&quot;id&quot;) + &quot; | &quot; + order.get(&quot;status&quot;)</span>
+<span class="nc" id="L185">                        + &quot; | &quot; + order.get(&quot;paymentStatus&quot;) + &quot; | &quot; + order.get(&quot;customerName&quot;));</span>
+            }
+<span class="nc" id="L187">        }</span>
+<span class="nc" id="L188">        statusLabel.setText(orderModel.size() + &quot; orders. Select one, then change its status below.&quot;);</span>
+<span class="nc" id="L189">    }</span>
+
+    private void moveSelected(String nextStatus) {
+<span class="nc bnc" id="L192" title="All 2 branches missed.">        if (session == null) {</span>
+<span class="nc" id="L193">            JOptionPane.showMessageDialog(this, &quot;Login first&quot;);</span>
+<span class="nc" id="L194">            return;</span>
+        }
+<span class="nc" id="L196">        int index = orderList.getSelectedIndex();</span>
+<span class="nc bnc" id="L197" title="All 2 branches missed.">        if (index &lt; 0) {</span>
+<span class="nc" id="L198">            JOptionPane.showMessageDialog(this, &quot;Select an order&quot;);</span>
+<span class="nc" id="L199">            return;</span>
+        }
+<span class="nc" id="L201">        String selected = orderModel.get(index);</span>
+<span class="nc" id="L202">        int hash = selected.indexOf(&quot; &quot;);</span>
+<span class="nc bnc" id="L203" title="All 4 branches missed.">        if (hash &lt; 1 || !selected.startsWith(&quot;#&quot;)) return;</span>
+<span class="nc" id="L204">        int id = Integer.parseInt(selected.substring(1, hash));</span>
+        try {
+<span class="nc" id="L206">            controller.setStatus(id, nextStatus, session.role());</span>
+<span class="nc" id="L207">            refreshOrders();</span>
+<span class="nc" id="L208">        } catch (ApiException e) {</span>
+<span class="nc" id="L209">            JOptionPane.showMessageDialog(this, e.getMessage(), &quot;Status update failed&quot;,</span>
+                    JOptionPane.ERROR_MESSAGE);
+<span class="nc" id="L211">        }</span>
+<span class="nc" id="L212">    }</span>
+
+    private static Color statusColor(String status) {
+<span class="nc bnc" id="L215" title="All 5 branches missed.">        switch (status) {</span>
+            case &quot;PENDING&quot;:
+<span class="nc" id="L217">                return GOLD;</span>
+            case &quot;ACCEPTED&quot;:
+            case &quot;PREPARING&quot;:
+<span class="nc" id="L220">                return BLUE;</span>
+            case &quot;READY&quot;:
+<span class="nc" id="L222">                return GREEN;</span>
+            case &quot;CANCELLED&quot;:
+<span class="nc" id="L224">                return RED;</span>
+            default:
+<span class="nc" id="L226">                return new Color(0x9C9188);</span>
+        }
+    }
+
+    /** Draws each order row as a small ticket with a coloured status stripe, like the web kitchen board. */
+    private static final class OrderRenderer extends JPanel implements ListCellRenderer&lt;String&gt; {
+<span class="nc" id="L232">        private final JLabel number = new JLabel();</span>
+<span class="nc" id="L233">        private final JLabel details = new JLabel();</span>
+<span class="nc" id="L234">        private final JLabel status = new JLabel();</span>
+<span class="nc" id="L235">        private Color stripe = LINE;</span>
+
+        OrderRenderer() {
+<span class="nc" id="L238">            super(new BorderLayout(14, 0));</span>
+<span class="nc" id="L239">            setBorder(BorderFactory.createCompoundBorder(</span>
+                    new MatteBorder(0, 0, 6, 0, BG), new EmptyBorder(8, 18, 8, 14)));
+<span class="nc" id="L241">            number.setFont(new Font(FONT, Font.BOLD, 17));</span>
+<span class="nc" id="L242">            number.setForeground(INK);</span>
+<span class="nc" id="L243">            details.setFont(new Font(FONT, Font.PLAIN, 13));</span>
+<span class="nc" id="L244">            status.setFont(new Font(FONT, Font.BOLD, 12));</span>
+<span class="nc" id="L245">            status.setOpaque(true);</span>
+<span class="nc" id="L246">            status.setBorder(new EmptyBorder(3, 9, 3, 9));</span>
+<span class="nc" id="L247">            add(number, BorderLayout.WEST);</span>
+<span class="nc" id="L248">            add(details, BorderLayout.CENTER);</span>
+<span class="nc" id="L249">            add(status, BorderLayout.EAST);</span>
+<span class="nc" id="L250">        }</span>
+
+        /**
+         * Splits the &quot;#id | status | payment | customer&quot; row text into ticket parts.
+         *
+         * @return this panel configured for the given row
+         */
+        @Override
+        public Component getListCellRendererComponent(JList&lt;? extends String&gt; list, String value,
+                int index, boolean isSelected, boolean cellHasFocus) {
+<span class="nc" id="L260">            String[] parts = value.split(&quot; \\| &quot;);</span>
+<span class="nc bnc" id="L261" title="All 2 branches missed.">            boolean order = parts.length &gt;= 4;</span>
+<span class="nc bnc" id="L262" title="All 2 branches missed.">            number.setText(order ? parts[0] : &quot;&quot;);</span>
+<span class="nc bnc" id="L263" title="All 2 branches missed.">            details.setText(order ? parts[3] + &quot;    &quot; + parts[2] : value);</span>
+<span class="nc bnc" id="L264" title="All 2 branches missed.">            details.setForeground(order ? MUTED : INK);</span>
+<span class="nc bnc" id="L265" title="All 2 branches missed.">            status.setText(order ? parts[1] : &quot;&quot;);</span>
+<span class="nc" id="L266">            status.setVisible(order);</span>
+<span class="nc bnc" id="L267" title="All 2 branches missed.">            stripe = order ? statusColor(parts[1]) : LINE;</span>
+<span class="nc" id="L268">            status.setBackground(stripe);</span>
+<span class="nc" id="L269">            status.setForeground(Color.WHITE);</span>
+<span class="nc bnc" id="L270" title="All 2 branches missed.">            setBackground(isSelected ? new Color(0xF5ECD9) : CARD);</span>
+<span class="nc" id="L271">            return this;</span>
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+<span class="nc" id="L276">            super.paintComponent(graphics);</span>
+<span class="nc" id="L277">            graphics.setColor(stripe);</span>
+<span class="nc" id="L278">            graphics.fillRect(0, 0, 5, getHeight() - 6);</span>
+<span class="nc" id="L279">        }</span>
+    }
+
+    /**
+     * Starts the Swing staff dashboard.
+     *
+     * @param args unused command-line arguments
+     */
+    public static void main(String[] args) {
+<span class="nc" id="L288">        Store.I.load();</span>
+<span class="nc" id="L289">        SwingUtilities.invokeLater(() -&gt; new StaffSwingApp().setVisible(true));</span>
+<span class="nc" id="L290">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

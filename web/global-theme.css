@@ -1,0 +1,13 @@
+/* Light / dark switch shared by every page. global-theme.js puts it in the page header,
+   next to the other header actions, so it is always in the same place and never covers content. */
+.global-theme-switch{display:flex;gap:2px;padding:3px;border-radius:99px;box-shadow:inset 0 0 0 1px rgba(246,239,230,.28)}
+.global-theme-switch button{display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:50%;background:transparent;font-size:1rem;line-height:1;cursor:pointer;opacity:.55;filter:grayscale(.6);transition:background-color .3s,opacity .3s,filter .3s,transform .15s}
+.global-theme-switch button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.global-theme-switch button:hover{opacity:.9}
+.global-theme-switch button:active{transform:scale(.9)}
+.global-theme-switch button.on{background:rgba(246,239,230,.16);opacity:1;filter:none}
+.global-theme-switch button:focus-visible{outline:2px solid var(--saffron,#b8893b);outline-offset:1px}
+/* pages without a header (the printable QR poster): top-right corner */
+.global-theme-switch.floating{position:fixed;top:12px;right:12px;z-index:95;background:var(--card,#fff);box-shadow:0 0 0 1px var(--line2,#d6cab7),0 6px 18px rgba(31,26,23,.12)}
+.global-theme-switch.floating button.on{background:var(--saffron-soft,#f5ecd9)}
+@media print{.global-theme-switch{display:none}}

@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OrderFactory.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">TableTurn</a> &gt; <a href="index.source.html" class="el_package">tableturn</a> &gt; <span class="el_source">OrderFactory.java</span></div><h1>OrderFactory.java</h1><pre class="source lang-java linenums">package tableturn;
+
+import java.math.BigDecimal;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Creates validated orders from API input and server-owned menu data.
+ */
+final class OrderFactory {
+    private OrderFactory() {
+    }
+
+    /**
+     * Creates one order without trusting browser-supplied prices or totals.
+     *
+     * @param input customer or staff order input
+     * @param customer authenticated customer, or {@code null} for a staff order
+     * @param staff whether the actor is staff
+     * @param restaurantOpen whether the restaurant accepts orders
+     * @param tables configured table count
+     * @param paymentMethods enabled payment methods
+     * @param paymentConfigured callback that verifies provider configuration
+     * @param tableKeyValid callback that verifies a customer table key
+     * @param taxPercent configured tax percentage
+     * @param menu server-owned menu
+     * @param id newly allocated order identifier
+     * @param now creation timestamp
+     * @param etaMinutes estimated preparation time
+     * @return validated order whose bill is calculated from server data
+     * @throws ApiException when an order precondition is invalid
+     */
+    static Order create(Map&lt;String, Object&gt; input, Customer customer, boolean staff,
+            boolean restaurantOpen, int tables, Map&lt;String, Boolean&gt; paymentMethods,
+            PaymentConfigured paymentConfigured, TableKeyValid tableKeyValid,
+            double taxPercent, List&lt;MenuItem&gt; menu, int id, long now, int etaMinutes) {
+<span class="pc bpc" id="L38" title="1 of 2 branches missed.">        if (!restaurantOpen)</span>
+<span class="nc" id="L39">            throw new ApiException(400, &quot;The restaurant is currently closed and is not accepting orders&quot;);</span>
+
+<span class="fc" id="L41">        String type = Json.s(input.get(&quot;type&quot;)).toUpperCase();</span>
+<span class="pc bpc" id="L42" title="1 of 4 branches missed.">        if (!type.equals(&quot;DINE_IN&quot;) &amp;&amp; !type.equals(&quot;PARCEL&quot;))</span>
+<span class="nc" id="L43">            throw new ApiException(400, &quot;Order type must be DINE_IN or PARCEL&quot;);</span>
+
+<span class="fc" id="L45">        Order order = new Order();</span>
+<span class="fc" id="L46">        order.type = type;</span>
+<span class="fc bfc" id="L47" title="All 2 branches covered.">        order.customerId = customer != null ? customer.id : 0;</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        if (type.equals(&quot;DINE_IN&quot;)) {</span>
+<span class="fc" id="L49">            double table = Json.n(input.get(&quot;table&quot;));</span>
+<span class="pc bpc" id="L50" title="1 of 2 branches missed.">            boolean valid = staff</span>
+<span class="pc bpc" id="L51" title="4 of 6 branches missed.">                    ? table &gt;= 1 &amp;&amp; table &lt;= tables &amp;&amp; table == Math.floor(table)</span>
+<span class="pc" id="L52">                    : tableKeyValid.isValid(table, Json.s(input.get(&quot;tableKey&quot;)));</span>
+<span class="pc bpc" id="L53" title="1 of 2 branches missed.">            if (!valid)</span>
+<span class="pc bpc" id="L54" title="1 of 2 branches missed.">                throw new ApiException(400, staff</span>
+<span class="fc" id="L55">                        ? &quot;Choose a valid table number (1-&quot; + tables + &quot;)&quot;</span>
+<span class="pc" id="L56">                        : &quot;Dine-in orders need the QR code on your table. Please scan it, or order a parcel.&quot;);</span>
+<span class="nc" id="L57">            order.table = String.valueOf((int) table);</span>
+        }
+
+<span class="fc bfc" id="L60" title="All 2 branches covered.">        if (customer != null) {</span>
+<span class="fc" id="L61">            order.customerName = customer.name;</span>
+<span class="fc" id="L62">            order.phone = customer.phone;</span>
+        } else {
+<span class="fc" id="L64">            order.customerName = clean(input.get(&quot;name&quot;), 40);</span>
+<span class="fc" id="L65">            order.phone = clean(input.get(&quot;phone&quot;), 20);</span>
+<span class="fc bfc" id="L66" title="All 2 branches covered.">            if (order.customerName.isEmpty()) order.customerName = &quot;Walk-in&quot;;</span>
+        }
+<span class="fc" id="L68">        order.note = clean(input.get(&quot;note&quot;), 200);</span>
+<span class="fc" id="L69">        order.paymentMethod = Json.s(input.get(&quot;paymentMethod&quot;)).trim().toUpperCase();</span>
+<span class="pc bpc" id="L70" title="1 of 4 branches missed.">        if (staff &amp;&amp; order.paymentMethod.isEmpty()) order.paymentMethod = &quot;CASH&quot;;</span>
+<span class="pc bpc" id="L71" title="1 of 2 branches missed.">        if (order.paymentMethod.equals(&quot;CARD&quot;)) order.paymentMethod = &quot;CREDIT_CARD&quot;;</span>
+<span class="pc bpc" id="L72" title="1 of 2 branches missed.">        if (!paymentMethods.containsKey(order.paymentMethod)</span>
+<span class="pc bpc" id="L73" title="1 of 2 branches missed.">                || !paymentMethods.get(order.paymentMethod)</span>
+<span class="pc bpc" id="L74" title="1 of 2 branches missed.">                || !paymentConfigured.isConfigured(order.paymentMethod))</span>
+<span class="nc" id="L75">            throw new ApiException(400, &quot;This payment method is currently unavailable&quot;);</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">        order.paymentStatus = order.paymentMethod.equals(&quot;CASH&quot;) ? &quot;UNPAID&quot; : &quot;PENDING&quot;;</span>
+
+<span class="fc" id="L78">        Map&lt;Integer, Integer&gt; quantities = parseQuantities(input.get(&quot;items&quot;));</span>
+<span class="fc" id="L79">        BigDecimal subtotal = BigDecimal.ZERO;</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">        for (Map.Entry&lt;Integer, Integer&gt; entry : quantities.entrySet()) {</span>
+<span class="fc" id="L81">            MenuItem menuItem = findMenu(menu, entry.getKey());</span>
+<span class="pc bpc" id="L82" title="1 of 2 branches missed.">            if (menuItem == null)</span>
+<span class="nc" id="L83">                throw new ApiException(400, &quot;An item in your cart is no longer on the menu&quot;);</span>
+<span class="pc bpc" id="L84" title="1 of 2 branches missed.">            if (!menuItem.available)</span>
+<span class="nc" id="L85">                throw new ApiException(400, menuItem.name + &quot; is sold out&quot;);</span>
+<span class="fc" id="L86">            OrderItem item = new OrderItem();</span>
+<span class="fc" id="L87">            item.itemId = menuItem.id;</span>
+<span class="fc" id="L88">            item.name = menuItem.name;</span>
+<span class="fc" id="L89">            item.price = menuItem.price;</span>
+<span class="fc" id="L90">            item.qty = entry.getValue();</span>
+<span class="fc" id="L91">            order.items.add(item);</span>
+<span class="fc" id="L92">            subtotal = subtotal.add(Money.product(menuItem.price, entry.getValue()));</span>
+<span class="fc" id="L93">        }</span>
+
+<span class="fc" id="L95">        BillCalculator.Bill bill = new BillCalculator(taxPercent).calculate(subtotal.doubleValue(), 1);</span>
+<span class="fc" id="L96">        order.subtotal = bill.subtotal();</span>
+<span class="fc" id="L97">        order.taxPercent = taxPercent;</span>
+<span class="fc" id="L98">        order.tax = bill.tax();</span>
+<span class="fc" id="L99">        order.total = bill.total();</span>
+<span class="fc" id="L100">        order.id = id;</span>
+<span class="fc" id="L101">        order.createdAt = now;</span>
+<span class="fc" id="L102">        order.updatedAt = now;</span>
+<span class="fc" id="L103">        order.etaMinutes = etaMinutes;</span>
+<span class="fc" id="L104">        order.readyBy = now + etaMinutes * 60_000L;</span>
+<span class="fc" id="L105">        order.validateInvariants();</span>
+<span class="fc" id="L106">        return order;</span>
+    }
+
+    private static Map&lt;Integer, Integer&gt; parseQuantities(Object raw) {
+<span class="pc bpc" id="L110" title="1 of 4 branches missed.">        if (!(raw instanceof List) || ((List&lt;?&gt;) raw).isEmpty())</span>
+<span class="fc" id="L111">            throw new ApiException(400, &quot;Your cart is empty&quot;);</span>
+<span class="fc" id="L112">        Map&lt;Integer, Integer&gt; quantities = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L113" title="All 2 branches covered.">        for (Object entry : (List&lt;?&gt;) raw) {</span>
+<span class="pc bpc" id="L114" title="1 of 2 branches missed.">            if (!(entry instanceof Map))</span>
+<span class="nc" id="L115">                throw new ApiException(400, &quot;Invalid items&quot;);</span>
+<span class="fc" id="L116">            Map&lt;?, ?&gt; item = (Map&lt;?, ?&gt;) entry;</span>
+<span class="fc" id="L117">            double id = Json.n(item.get(&quot;itemId&quot;));</span>
+<span class="fc" id="L118">            double quantity = Json.n(item.get(&quot;qty&quot;));</span>
+<span class="pc bpc" id="L119" title="5 of 10 branches missed.">            if (!(id &gt;= 1 &amp;&amp; id &lt;= Integer.MAX_VALUE) || id != Math.floor(id)</span>
+<span class="pc bpc" id="L120" title="1 of 2 branches missed.">                    || !(quantity &gt;= 1 &amp;&amp; quantity &lt;= 50) || quantity != Math.floor(quantity))</span>
+<span class="nc" id="L121">                throw new ApiException(400, &quot;Invalid item or quantity (quantity must be 1-50)&quot;);</span>
+<span class="fc" id="L122">            int total = quantities.merge((int) id, (int) quantity, Integer::sum);</span>
+<span class="fc bfc" id="L123" title="All 2 branches covered.">            if (total &gt; 50)</span>
+<span class="fc" id="L124">                throw new ApiException(400, &quot;Maximum 50 of one item&quot;);</span>
+<span class="fc" id="L125">        }</span>
+<span class="pc bpc" id="L126" title="1 of 2 branches missed.">        if (quantities.size() &gt; 40)</span>
+<span class="nc" id="L127">            throw new ApiException(400, &quot;Too many different items in one order&quot;);</span>
+<span class="fc" id="L128">        return quantities;</span>
+    }
+
+    private static MenuItem findMenu(List&lt;MenuItem&gt; menu, int id) {
+<span class="pc bpc" id="L132" title="1 of 2 branches missed.">        for (MenuItem item : menu)</span>
+<span class="fc bfc" id="L133" title="All 2 branches covered.">            if (item.id == id) return item;</span>
+<span class="nc" id="L134">        return null;</span>
+    }
+
+    private static String clean(Object value, int max) {
+<span class="fc" id="L138">        String text = Json.s(value).replaceAll(&quot;\\p{Cntrl}&quot;, &quot; &quot;).trim();</span>
+<span class="pc bpc" id="L139" title="1 of 2 branches missed.">        return text.length() &gt; max ? text.substring(0, max) : text;</span>
+    }
+
+    @FunctionalInterface
+    interface PaymentConfigured {
+        boolean isConfigured(String method);
+    }
+
+    @FunctionalInterface
+    interface TableKeyValid {
+        boolean isValid(double table, String key);
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

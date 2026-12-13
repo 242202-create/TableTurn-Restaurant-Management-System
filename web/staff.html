@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TableTurn - Staff</title>
+<meta name="theme-color" content="#2a1a1d">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Fraunces:opsz,wght@9..144,400..700&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="global-theme.css">
+<script src="global-theme.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand-stack"><span class="project-brand">TableTurn</span><h1 id="rname">Restaurant · Staff</h1><span class="badge" id="who" style="cursor:default"></span></div>
+  <button class="btn ghost hide" id="logoutBtn">Logout</button>
+</header>
+<div class="toast" id="toast"></div>
+
+<!-- LOGIN -->
+<main class="wrap" id="loginView">
+  <div class="card" style="max-width:380px;margin:30px auto">
+    <h2>Staff Login</h2>
+    <label for="u">Username</label><input id="u" autocomplete="username" autocapitalize="none">
+    <label for="p">Password</label><input id="p" type="password" autocomplete="current-password">
+    <div id="loginErr" class="msg err hide"></div>
+    <button class="btn" style="width:100%;margin-top:12px" id="loginBtn">Login</button>
+  </div>
+</main>
+
+<!-- APP -->
+<div id="appView" class="hide">
+  <nav class="tabs" id="tabs"></nav>
+  <main class="wrap wide">
+
+    <!-- Kitchen board -->
+    <section id="t_owner" class="hide">
+      <div class="card"><h2>Restaurant owner dashboard</h2><p class="small muted">Restaurant-specific ratings, customer complaints and conversations for <b id="ownerRestaurant"></b>.</p>
+        <div class="grid"><div class="card"><b>Customer feedback</b><h2 id="ownerFeedbackCount">0</h2></div>
+          <div class="card"><b>Average rating</b><h2 id="ownerAverageRating">—</h2></div>
+          <div class="card"><b>Conversations</b><h2 id="ownerChatCount">0</h2></div></div>
+        <div class="two"><button class="btn" id="ownerFeedbackButton">Open feedback & complaints</button><button class="btn sec" id="ownerChatsButton">Open customer conversations</button></div>
+      </div>
+      <div class="card"><h3>Restaurant contact details</h3><div id="ownerContacts" class="small"></div></div>
+      <div class="card"><h3>Recent customer feedback</h3><div id="ownerRecentFeedback"></div></div>
+    </section>
+
+    <!-- Kitchen board -->
+    <section id="t_kitchen">
+      <div class="card" style="margin-bottom:12px">
+        <b>Order flow</b>
+        <div class="small muted" style="margin-top:4px">🥡 Parcel: no table number; collect from counter after payment. 🍽️ Dine-in: must show the table number and valid table QR. Active states: Pending → Accepted → Preparing → Ready → Served/Picked up.</div>
+      </div>
+      <div class="card">
+        <div class="two">
+          <div><label for="boardType">Order type</label><select id="boardType"><option value="ALL">All orders</option><option value="PARCEL">Parcel only</option><option value="DINE_IN">Dine-in only</option></select></div>
+          <div><label for="boardTable">Table number</label><input id="boardTable" inputmode="numeric" placeholder="Search table..."></div>
+        </div>
+        <div id="boardMetrics" class="small muted" style="margin-top:8px"></div>
+      </div>
+      <div class="board" id="board"></div>
+    </section>
+
+    <!-- New (walk-in / phone) order placed by staff -->
+    <section id="t_neworder" class="hide">
+      <div class="two">
+        <div>
+          <div class="card">
+            <h3>Place an order for a customer</h3>
+            <div class="chips"><button class="chip on" id="noDine">🍽️ Dine-in</button><button class="chip" id="noParcel">🥡 Parcel</button></div>
+            <div id="noTableBox"><label for="noTable">Table</label><select id="noTable"></select></div>
+            <div class="two"><div><label for="noName">Customer name (optional)</label><input id="noName" maxlength="40"></div>
+              <div><label for="noPhone">Phone (optional)</label><input id="noPhone" maxlength="20" inputmode="tel"></div></div>
+            <label for="noNote">Note for kitchen</label><input id="noNote" maxlength="200">
+          </div>
+          <div class="card"><h3>Menu</h3><div id="noMenu"></div></div>
+        </div>
+        <div class="card" style="align-self:start">
+          <h3>Order summary</h3><div id="noLines"><p class="muted small">No items yet</p></div><div id="noSums"></div>
+          <div id="noErr" class="msg err hide"></div>
+          <button class="btn ok" style="width:100%;margin-top:10px" id="noPlace">Place order</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Billing & cash -->
+    <section id="t_billing" class="hide">
+      <div class="two">
+        <div>
+          <div class="card"><b>Today's cash collected:</b> <span id="todayCash">Rs 0</span> <span class="muted small" id="todayCount"></span></div>
+          <h3>Unpaid bills</h3><div id="unpaid"></div>
+          <h3 style="margin-top:14px">Recently paid</h3><div id="paid"></div>
+        </div>
+        <div id="billPanel"><div class="card muted">Select an order to see its bill.</div></div>
+      </div>
+    </section>
+
+    <!-- Menu management -->
+    <section id="t_menu" class="hide">
+      <div class="card" id="menuForm">
+        <h3 id="formTitle">Add new item</h3>
+        <div class="two">
+          <div><label for="mName">Name *</label><input id="mName" maxlength="60"></div>
+          <div><label for="mPrice">Price *</label><input id="mPrice" type="number" min="0" step="1"></div>
+          <div><label for="mCat">Category</label><input id="mCat" maxlength="30" placeholder="e.g. Desi" list="catList"><datalist id="catList"></datalist></div>
+          <div><label for="mIcon">Icon (emoji)</label><input id="mIcon" maxlength="8" placeholder="🍛"></div>
+        </div>
+        <label for="mDesc">Description</label><input id="mDesc" maxlength="200">
+        <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">
+          <button type="button" class="btn sm sec" id="mDescAi">Suggest description with AI</button>
+          <span id="mDescAiStatus" class="small muted" aria-live="polite"></span>
+        </div>
+        <label for="mImg">Food photo (optional)</label>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <img id="mImgPrev" class="hide" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:50%">
+          <input id="mImg" type="file" accept="image/*" style="width:auto">
+          <button type="button" class="btn sm sec hide" id="mImgDel">Remove photo</button>
+        </div>
+        <label><input type="checkbox" id="mAvail" checked style="width:auto"> Available (untick = Sold out)</label>
+        <div id="menuErr" class="msg err hide"></div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button class="btn" id="saveItem">Save item</button>
+          <button class="btn sec hide" id="cancelEdit">Cancel edit</button>
+        </div>
+      </div>
+      <div class="card hide" id="menuTools">
+        <h3>Enter the whole printed menu quickly</h3>
+        <p class="small muted">One item per line: <b>Category | Name | Price | Description</b>. Copy the names, prices and descriptions exactly from the restaurant's printed menu, then press Import.</p>
+        <textarea id="impText" rows="7" style="width:100%" placeholder="Main Dishes | Maryland Crab Soup | 12 | This soup features crab meat, vegetables, and a tomato-based broth."></textarea>
+        <div id="impMsg" class="small" style="margin-top:6px"></div>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+          <button class="btn" id="impGo">Import menu</button>
+          <button class="btn sec" id="impEx">Fill example (flyer menu)</button>
+          <button class="btn bad" id="menuClear">Delete ALL items</button>
+        </div>
+      </div>
+      <div class="card tw"><table><thead><tr><th></th><th>Name</th><th>Category</th><th>Price</th><th>Status</th><th></th></tr></thead><tbody id="menuRows"></tbody></table></div>
+    </section>
+
+    <!-- QR codes -->
+    <section id="t_qr" class="hide">
+      <div class="card noprint">
+        <label for="baseUrl">Website address that the QR codes will open</label>
+        <input id="baseUrl">
+        <p class="small muted"><b>Table QR codes (dine-in):</b> print one per table and place it on that table. Each table has its own secret key and visible table number; the customer must scan the QR or enter both the table number and table code.<br>
+        <b>Parcel (home/counter orders):</b> customers open the Parcel link below or scan the Parcel QR. No table number or table code is required. Staff confirms the payment, then marks Ready and handed over/Served.<br>
+        Online hosting: open this staff page from your public https:// address so the QR codes use it. Local test: use your computer's WiFi IP, e.g. http://192.168.1.5:8080</p>
+        <div class="msg info small">🥡 Parcel link: <b id="parcelLink"></b></div>
+        <button class="btn" id="genQr" style="margin-top:8px">Generate QR codes</button>
+        <button class="btn sec" onclick="print()" style="margin-top:8px">🖨️ Print</button>
+        <a class="btn sec" href="menu-qr.html" id="posterLinkS" target="_blank" style="margin-top:8px;display:inline-block">🖨️ Menu QR poster (website / Facebook / door)</a>
+        <button class="btn bad" id="rotQr" style="margin-top:8px">Reset table QR keys</button>
+      </div>
+      <div class="qrgrid" id="qrGrid"></div>
+    </section>
+
+    <!-- Staff accounts -->
+    <section id="t_staff" class="hide">
+      <div class="card" style="max-width:520px">
+        <h3>Add staff account</h3>
+        <div class="two"><div><label for="stUser">Username</label><input id="stUser" maxlength="20" autocapitalize="none" placeholder="e.g. ahmed"></div>
+        <div><label for="stRole">Role</label><select id="stRole"><option value="OWNER">Restaurant owner</option><option value="KITCHEN">Kitchen</option><option value="SUPPORT">Customer support</option><option value="STAFF">Restaurant staff</option><option value="WAITER">Service / waiter</option><option value="DELIVERY">Delivery</option><option value="MANAGER">Manager</option><option value="CASHIER">Cashier</option><option value="ADMIN">Admin</option></select></div></div>
+        <label for="stPass">Password (min 6 characters)</label><input id="stPass" type="password" maxlength="64" autocomplete="new-password">
+        <div id="stErr" class="msg err hide"></div>
+        <button class="btn" style="margin-top:10px" id="stAdd">Create account</button>
+      </div>
+      <div class="card tw"><table><thead><tr><th>Username</th><th>Role</th><th></th></tr></thead><tbody id="stRows"></tbody></table></div>
+    </section>
+
+    <!-- Customers -->
+    <section id="t_customers" class="hide">
+      <div class="card"><b>Registered customers:</b> <span id="custCount">0</span>
+        <p class="small muted">If a customer forgets the password, press Reset and tell them the temporary password. They can change it from My Account.</p>
+        <div id="custMsg" class="msg good hide"></div></div>
+      <div class="card tw"><table><thead><tr><th>Name</th><th>Mobile</th><th>Joined</th><th>Orders</th><th></th></tr></thead><tbody id="custRows"></tbody></table></div>
+    </section>
+
+    <!-- Reports -->
+    <section id="t_reports" class="hide"><div class="card"><h3>Sales and operations report</h3>
+      <div class="two"><div><label for="reportFrom">From date</label><input id="reportFrom" type="date"></div><div><label for="reportTo">To date</label><input id="reportTo" type="date"></div></div>
+      <div class="chips"><button type="button" class="chip" id="reportToday">Today</button><button type="button" class="chip" id="reportWeek">Last 7 days</button><button type="button" class="chip" id="reportAll">All time</button></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button class="btn sm" id="reportApply">Apply filters</button><button class="btn sm sec" id="reportCsv">⬇ CSV</button><button class="btn sm sec" onclick="print()">🖨️ Print / PDF</button><button class="btn sm sec" id="reportAi">AI report insights</button></div>
+      <div id="reportAiResult" class="msg info hide" aria-live="polite"></div>
+      <div id="reportData">Loading...</div></div></section>
+
+    <!-- Owner payment management -->
+    <section id="t_payments" class="hide">
+      <div id="paymentCards"></div>
+      <div class="two">
+        <div class="card"><h3>Payment methods</h3>
+          <div class="small muted">Customer checkout lists every method. Unconfigured or disabled methods stay unavailable. Debit, credit and Online use Stripe; Easypaisa and JazzCash are manual transfers verified by staff.</div>
+          <div id="paymentMethodsList"></div>
+        </div>
+        <div class="card"><h3>Merchant settings</h3>
+          <div id="merchantStatus" class="msg info small">Checking merchant configuration...</div>
+          <label for="payBaseUrl">Public restaurant website URL (HTTPS)</label><input id="payBaseUrl" maxlength="300" placeholder="https://your-restaurant.example">
+          <div class="small muted">Stripe ke webhook endpoint ko Stripe Dashboard mein add karein:</div><div class="small" id="stripeWebhookUrl"></div>
+          <label for="stripeCurrency">Stripe currency code (3 letters)</label><input id="stripeCurrency" maxlength="3" placeholder="usd">
+          <div class="small muted">Currency code aapke menu prices ki units se match hona chahiye. Koi currency conversion nahi hoti.</div>
+          <label for="stripeKey">Stripe secret key</label><input id="stripeKey" type="password" maxlength="300" autocomplete="new-password">
+          <label for="stripeHookSecret">Stripe webhook signing secret (whsec_...)</label><input id="stripeHookSecret" type="password" maxlength="300" autocomplete="new-password">
+          <div class="small muted">Keys server ke restaurant data file mein save hoti hain. Existing key rakhne ke liye blank chhodein. Card data Stripe Checkout par hi enter hota hai.</div>
+          <h4>JazzCash manual transfers</h4>
+          <label for="jazzName">Account holder name</label><input id="jazzName" maxlength="80">
+          <label for="jazzNumber">JazzCash number</label><input id="jazzNumber" maxlength="30" inputmode="tel">
+          <label for="jazzInstructions">Customer instructions</label><input id="jazzInstructions" maxlength="200">
+          <h4>Easypaisa manual transfers</h4>
+          <label for="easyName">Account holder name</label><input id="easyName" maxlength="80">
+          <label for="easyNumber">Easypaisa number</label><input id="easyNumber" maxlength="30" inputmode="tel">
+          <label for="easyInstructions">Customer instructions</label><input id="easyInstructions" maxlength="200">
+          <button class="btn" style="margin-top:10px" id="saveMerchant">Save merchant settings</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Transactions</h3>
+        <div class="two"><input id="txQuery" placeholder="Search ID, customer or reference"><select id="txStatus"><option value="">All statuses</option><option>PAID</option><option>PENDING</option><option>UNPAID</option><option>FAILED</option><option>REFUNDED</option><option>PARTIALLY_REFUNDED</option></select></div>
+        <div id="transactionRows" class="tw"></div>
+      </div>
+      <div class="card"><h3>Refunds</h3><div class="small muted">Stripe refunds are sent to Stripe when completed; wallet/cash refunds must be sent outside this app before marking them complete.</div><div id="refundRows"></div></div>
+      <div class="card"><h3>Payment audit log</h3><div id="auditRows" class="tw"></div></div>
+    </section>
+
+    <section id="t_feedback" class="hide">
+      <div class="card"><div class="row"><h3>Restaurant feedback and ratings</h3><button class="btn sm sec hide" id="feedbackInsightsButton">AI feedback summary</button></div><div class="small muted">Feedback is restaurant-specific. Kitchen staff see food and kitchen feedback; other staff only see their assigned department. Admin and managers can review all feedback.</div><div id="feedbackInsightsResult" class="msg info hide" aria-live="polite"></div><div id="feedbackRows"></div></div>
+    </section>
+    <section id="t_chats" class="hide">
+      <div class="card"><h3>Customer conversations</h3><div class="small muted">Conversations are limited to this restaurant and filtered by staff role. Refreshes automatically while this tab is open.</div><div id="staffChatRows"></div></div>
+    </section>
+
+    <!-- Settings -->
+    <section id="t_settings" class="hide">
+      <div class="card" style="max-width:480px">
+        <h3>Restaurant settings</h3>
+        <label for="sName">Restaurant name</label><input id="sName" maxlength="50">
+        <label for="sTables">Number of tables</label><input id="sTables" type="number" min="1" max="100">
+        <label for="sTax">Tax / GST % (applies to NEW orders)</label><input id="sTax" type="number" min="0" max="30" step="0.5">
+        <label for="sCur">Currency</label>
+        <select id="sCur">
+          <option value="Rs">Rs - Pakistani Rupees</option>
+          <option value="PKR">PKR - Pakistani Rupees</option>
+          <option value="$">$ - US Dollar</option>
+          <option value="£">£ - British Pound</option>
+          <option value="€">€ - Euro</option>
+        </select>
+        <label for="sTag">Tagline (shown on the menu page)</label><input id="sTag" maxlength="80" placeholder="Fresh food, made with love">
+        <label for="sPhone">Phone</label><input id="sPhone" maxlength="30">
+        <label for="sOwnerPhone">Restaurant owner contact number</label><input id="sOwnerPhone" maxlength="30" inputmode="tel">
+        <label for="sSupportPhone">Admin / customer support number</label><input id="sSupportPhone" maxlength="30" inputmode="tel">
+        <label for="sKitchenPhone">Kitchen / food department number</label><input id="sKitchenPhone" maxlength="30" inputmode="tel">
+        <label for="sServicePhone">Staff / service department number</label><input id="sServicePhone" maxlength="30" inputmode="tel">
+        <label for="sAddr">Address</label><input id="sAddr" maxlength="120">
+        <label for="sWeb">Website</label><input id="sWeb" maxlength="80" placeholder="www.yourrestaurant.com">
+        <label for="sLogo">Restaurant logo (optional)</label>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <img id="sLogoPrev" class="hide" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:50%">
+          <input id="sLogo" type="file" accept="image/*" style="width:auto">
+          <button type="button" class="btn sm sec hide" id="sLogoDel">Remove logo</button>
+        </div>
+        <label for="sPrep">Normal preparation time of an order (minutes)</label><input id="sPrep" type="number" min="1" max="180" step="1">
+        <div class="small muted">Customers see this as the estimated time. +2 min is added for every order already waiting or being cooked. You can change the time of any order on the Kitchen board.</div>
+        <label for="sHours">Opening hours</label><input id="sHours" maxlength="120" placeholder="Mon-Sun: 11:00 AM - 11:00 PM">
+        <label><input type="checkbox" id="sOpen" checked style="width:auto"> Restaurant is currently accepting orders</label>
+        <label for="sPam">Menu pamphlet picture (the printed menu image)</label>
+        <div class="small muted">This picture is shown on top when a customer scans the QR. The same items are listed below it for ordering (Menu tab).</div>
+        <img id="sPamPrev" class="hide" alt="" style="max-width:100%;max-height:340px;border-radius:10px;margin:8px 0;display:block">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <input id="sPam" type="file" accept="image/*" style="width:auto">
+          <button type="button" class="btn sm sec hide" id="sPamDel">Remove picture</button>
+        </div>
+        <div id="setErr" class="msg err hide"></div>
+        <button class="btn" style="margin-top:12px" id="saveSet">Save settings</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="qrcode.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Menu icons saved with a broken encoding arrive as "??": show the item's first letter (or nothing) instead.
+const icon = (m, fallback = true) => /^[?\s\uFFFD]*$/.test(m.icon || '') ? (fallback ? esc(String(m.name || '').trim().charAt(0).toUpperCase()) : '') : esc(m.icon);
+const RID = (() => { const u = new URLSearchParams(location.search).get('r'); try { if (u !== null) sessionStorage.setItem('tt_r', u); return sessionStorage.getItem('tt_r') || ''; } catch (_) { return u || ''; } })();
+const rq = RID && RID !== 'default' ? 'r=' + encodeURIComponent(RID) : '';
+const rs = n => { const c = (typeof cfg === 'object' && cfg && cfg.currency) || 'Rs'; const v = Number(n).toLocaleString('en-PK', {maximumFractionDigits: 2}); return /^[A-Za-z]+$/.test(c) ? c + ' ' + v : c + v; };
+// shrink a chosen picture so it stays small, returns a data: URL
+function pickImage(file, max, q) {
+  return new Promise((res, rej) => {
+    if (!file || !file.type.startsWith('image/')) return rej(new Error('Please choose a picture file'));
+    const im = new Image(), u = URL.createObjectURL(file);
+    im.onload = () => {
+      const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(u); res(c.toDataURL('image/jpeg', q));
+    };
+    im.onerror = () => rej(new Error('Could not read this picture'));
+    im.src = u;
+  });
+}
+const tm = t => new Date(t).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+function toast(t) { const e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', 2600); }
+
+let token = sessionStorage.getItem('tt_token'), role = sessionStorage.getItem('tt_role'), user = sessionStorage.getItem('tt_user');
+let skew = 0;
+let cfg = {}, orders = [], menu = [], tab = null, selOrder = null, editId = null, previousPendingCount = 0, staffEventRevision = -1, staffLiveGeneration = 0;
+
+async function api(path, method = 'GET', body) {
+  const controller = new AbortController();
+  const isAiRequest = path === 'staff/feedback/insights'
+    || path.startsWith('admin/reports/insights')
+    || path === 'admin/menu/description'
+    || /staff\/chats\/[^/]+\/draft$/.test(path);
+  const timeout = setTimeout(() => controller.abort(),
+    path.startsWith('events?') || isAiRequest ? 25000 : 12000);
+  let r;
+  try {
+    r = await fetch('/api/' + path, {method, headers: {'Content-Type': 'application/json', ...(rq ? {'X-Restaurant': RID} : {}), ...(token ? {Authorization: 'Bearer ' + token} : {})}, body: body ? JSON.stringify(body) : undefined, signal: controller.signal});
+  } catch (e) {
+    throw new Error(navigator.onLine ? 'Cannot reach the server. Check the connection and retry.' : 'You are offline. Reconnect and retry.');
+  } finally {
+    clearTimeout(timeout);
+  }
+  let d = {}; try { d = await r.json(); } catch (e) {}
+  try { const t = Date.parse(r.headers.get('Date')); if (!isNaN(t)) skew = t - Date.now(); } catch (_) {}
+  if (!r.ok) { if (r.status === 401 && token) logout(); throw new Error(d.error || 'Error ' + r.status); }
+  return d;
+}
+
+// ---------- login / logout ----------
+$('#loginBtn').onclick = async () => {
+  try {
+    const d = await api('login', 'POST', {username: $('#u').value, password: $('#p').value});
+    token = d.token; role = d.role; user = d.user;
+    sessionStorage.setItem('tt_token', token); sessionStorage.setItem('tt_role', role); sessionStorage.setItem('tt_user', user);
+    start();
+  } catch (e) { $('#loginErr').textContent = e.message; $('#loginErr').classList.remove('hide'); }
+};
+$('#p').onkeydown = e => { if (e.key === 'Enter') $('#loginBtn').click(); };
+function logout() {
+  if (token) fetch('/api/logout', {method: 'POST', headers: {Authorization: 'Bearer ' + token}}).catch(() => {});
+  token = role = user = null; sessionStorage.clear(); staffLiveGeneration++;
+  $('#appView').classList.add('hide'); $('#loginView').classList.remove('hide');
+  $('#logoutBtn').classList.add('hide'); $('#who').textContent = '';
+}
+$('#logoutBtn').onclick = logout;
+
+// ---------- start ----------
+const TABS = {
+  owner: ['🏠 Owner dashboard', ['OWNER']],
+  kitchen: ['👨‍🍳 Kitchen', ['ADMIN', 'KITCHEN', 'MANAGER']], neworder: ['➕ New Order', ['ADMIN', 'KITCHEN', 'MANAGER', 'CASHIER']],
+  billing: ['💵 Billing', ['ADMIN', 'KITCHEN', 'MANAGER', 'CASHIER']], menu: ['📋 Menu', ['ADMIN', 'KITCHEN', 'MANAGER']],
+  qr: ['🔳 QR Codes', ['ADMIN', 'KITCHEN', 'MANAGER']], customers: ['👥 Customers', ['ADMIN']],
+  feedback: ['⭐ Feedback', ['OWNER', 'ADMIN', 'MANAGER', 'KITCHEN', 'SUPPORT', 'STAFF', 'WAITER', 'DELIVERY', 'CASHIER']],
+  chats: ['💬 Customer chats', ['OWNER', 'ADMIN', 'MANAGER', 'KITCHEN', 'SUPPORT', 'STAFF', 'WAITER', 'DELIVERY', 'CASHIER']],
+  staff: ['🧑‍💼 Staff', ['ADMIN']], reports: ['📊 Reports', ['ADMIN', 'MANAGER']], payments: ['💳 Payments', ['ADMIN']], settings: ['⚙️ Settings', ['ADMIN']]
+};
+async function start() {
+  $('#loginView').classList.add('hide'); $('#appView').classList.remove('hide'); $('#logoutBtn').classList.remove('hide');
+  $('#who').textContent = user + ' · ' + role;
+  cfg = await api('config'); $('#rname').textContent = cfg.restaurantName + ' – Staff'; $('#posterLinkS').href = 'menu-qr.html' + (rq ? '?' + rq : '');
+  $('#tabs').innerHTML = Object.entries(TABS).filter(([k, v]) => v[1].includes(role)).map(([k, v]) => `<button class="tab" data-t="${k}">${v[0]}</button>`).join('');
+  $('#tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => openTab(b.dataset.t));
+  const firstTab = Object.keys(TABS).find(k => TABS[k][1].includes(role));
+  openTab(location.hash === '#qr' && TABS.qr[1].includes(role) ? 'qr' : firstTab);
+  startStaffLiveUpdates();
+}
+function openTab(t) {
+  tab = t;
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  Object.keys(TABS).forEach(k => $('#t_' + k).classList.toggle('hide', k !== t));
+  if (t === 'menu') loadMenu();
+  if (t === 'qr') initQr();
+  if (t === 'customers') loadCustomers();
+  if (t === 'staff') loadStaff();
+  if (t === 'neworder') initNewOrder();
+  if (t === 'settings') initSettings();
+  if (t === 'reports') loadReports();
+  if (t === 'payments') loadPayments();
+  if (t === 'owner') loadOwnerDashboard();
+  refresh();
+}
+async function refresh() {
+  if (tab === 'chats') { loadStaffChats(); return; }
+  if (tab === 'feedback') { loadFeedback(); return; }
+  if (tab === 'owner') { loadOwnerDashboard(); return; }
+  if (tab === 'payments') { loadPayments(); return; }
+  if (tab !== 'kitchen' && tab !== 'billing') return;
+  try {
+    const next = await api('staff/orders');
+    if (tab === 'kitchen') {
+      const pending = next.filter(o => o.status === 'PENDING').length;
+      if (previousPendingCount > 0 && pending > previousPendingCount) {
+        try {
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const tone = ctx.createOscillator(); tone.frequency.value = 880; tone.connect(ctx.destination); tone.start(); setTimeout(() => tone.stop(), 180);
+        } catch (_) {}
+        toast('New order received');
+      }
+      previousPendingCount = pending;
+    }
+    orders = next;
+  } catch (e) { return; }
+  if (tab === 'kitchen') drawBoard(); else drawBilling();
+}
+async function startStaffLiveUpdates() {
+  const generation = ++staffLiveGeneration;
+  staffEventRevision = -1;
+  try {
+    const initial = await api('events?since=-1&wait=0');
+    staffEventRevision = initial.revision;
+    await loadStaffChats();
+  } catch (e) { toast(e.message); return; }
+  while (token && generation === staffLiveGeneration) {
+    try {
+      const event = await api('events?since=' + staffEventRevision + '&wait=20000');
+      if (event.changed) {
+        staffEventRevision = event.revision;
+        await refresh();
+        if (tab !== 'chats' && tab !== 'owner') await loadStaffChats();
+      }
+    } catch (e) {
+      if (!token || generation !== staffLiveGeneration) return;
+      await new Promise(resolve => setTimeout(resolve, 1200));
+    }
+  }
+}
+
+async function loadOwnerDashboard() {
+  try {
+    const [feedback, chats] = await Promise.all([api('staff/feedback'), api('staff/chats')]);
+    $('#ownerRestaurant').textContent = cfg.restaurantName;
+    $('#ownerFeedbackCount').textContent = feedback.length;
+    const ratings = feedback.map(row => Number(row.rating)).filter(Number.isFinite);
+    $('#ownerAverageRating').textContent = ratings.length
+      ? (ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length).toFixed(1) + ' / 5'
+      : '—';
+    $('#ownerChatCount').textContent = chats.length;
+    $('#ownerContacts').innerHTML = [
+      ['Restaurant', cfg.phone], ['Owner', cfg.ownerPhone], ['Customer support', cfg.supportPhone],
+      ['Kitchen', cfg.kitchenPhone], ['Service', cfg.servicePhone]
+    ].map(([label, number]) => `<div>${esc(label)}: ${number ? `<a href="tel:${encodeURIComponent(number)}">${esc(number)}</a>` : '<span class="muted">Not configured</span>'}</div>`).join('');
+    $('#ownerRecentFeedback').innerHTML = feedback.slice(0, 5).map(row =>
+      `<div class="msg info"><b>${esc(row.type)} · ${esc(row.itemName||row.department||cfg.restaurantName)}</b> · ${esc(row.rating)}/5<br>${esc(row.review)}</div>`
+    ).join('') || '<p class="muted">No customer feedback received yet.</p>';
+    $('#ownerFeedbackButton').onclick = () => openTab('feedback');
+    $('#ownerChatsButton').onclick = () => openTab('chats');
+  } catch (e) { $('#ownerRecentFeedback').innerHTML = `<p class="msg err">${esc(e.message)}</p>`; }
+}
+
+// ---------- kitchen board ----------
+const NEXT = {PENDING: ['ACCEPTED', '✓ Accept order'], ACCEPTED: ['PREPARING', '▶ Start preparing'], PREPARING: ['READY', '✔ Mark ready'], READY: ['COMPLETED', '🍽️ Served / Picked up']};
+const seenTickets = new Set(); // only tickets the board has not shown before slide in
+function drawBoard() {
+  const typeFilter = $('#boardType') ? $('#boardType').value : 'ALL';
+  const tableFilter = $('#boardTable') ? $('#boardTable').value.trim() : '';
+  let filtered = orders.filter(o => typeFilter === 'ALL' || o.type === typeFilter);
+  if (tableFilter) filtered = filtered.filter(o => o.type === 'DINE_IN' && String(o.table).includes(tableFilter));
+  const active = filtered.filter(o => !['COMPLETED','CANCELLED'].includes(o.status));
+  const avgEta = active.length ? Math.round(active.reduce((sum,o) => sum + (o.etaMinutes || 0), 0) / active.length) : 0;
+  $('#boardMetrics').textContent = `Active: ${active.length} · Parcel: ${filtered.filter(o=>o.type==='PARCEL').length} · Dine-in: ${filtered.filter(o=>o.type==='DINE_IN').length} · Avg ETA: ${avgEta} min`;
+  const cols = [['PENDING', '🕒 New'], ['ACCEPTED', '✓ Accepted'], ['PREPARING', '🔥 Preparing'], ['READY', '✅ Ready']];
+  $('#board').innerHTML = cols.map(([st, label]) => {
+    const list = filtered.filter(o => o.status === st).sort((a, b) => a.createdAt - b.createdAt);
+    return `<div class="col"><h3>${label} (${list.length})</h3>${list.map(o => `
+      <div class="card ord${seenTickets.has(o.id) ? '' : ' new'}"><div class="row"><b>#${o.id} · ${o.type === 'PARCEL' ? '🥡 Parcel' : '🍽️ Table ' + esc(o.table)}</b><span class="muted small">${tm(o.createdAt)}</span></div>
+        ${o.customerName ? `<div class="small">${esc(o.customerName)}${o.phone ? ' · ' + esc(o.phone) : ''}</div>` : ''}
+        <ul>${o.items.map(i => `<li><b>${i.qty}×</b> ${esc(i.name)}</li>`).join('')}</ul>
+        ${o.note ? `<div class="msg info small">📝 ${esc(o.note)}</div>` : ''}
+        <span class="pill ${o.paymentStatus}">${o.paymentStatus}</span>
+        ${(st !== 'READY' && o.readyBy) ? (() => { const l = Math.ceil((o.readyBy - (Date.now() + skew)) / 60000); return `<div class="small" style="margin-top:6px">⏱ ${l > 0 ? 'Ready in ~' + l + ' min' : '<b style="color:var(--bad)">Overdue by ' + (-l) + ' min</b>'} (${tm(o.readyBy)})</div>`; })() : ''}
+        <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn sm ok" data-s="${o.id}:${NEXT[st][0]}">${st === 'READY' && o.type === 'PARCEL' ? '🥡 Confirm parcel pickup' : NEXT[st][1]}</button>
+        ${st !== 'READY' ? `<button class="btn sm sec" data-e="${o.id}:${Math.max(Math.ceil((o.readyBy - (Date.now() + skew)) / 60000), 0) + 5}">⏱ +5 min</button>` : ''}
+        ${st === 'PENDING' && role === 'ADMIN' && o.paymentStatus === 'UNPAID' ? `<button class="btn sm bad" data-s="${o.id}:CANCELLED">Cancel</button>` : ''}</div>
+      </div>`).join('') || '<p class="muted small">No orders</p>'}</div>`;
+  }).join('');
+  filtered.forEach(o => seenTickets.add(o.id));
+  $('#board').querySelectorAll('[data-e]').forEach(b => b.onclick = async () => {
+    const [id, mn] = b.dataset.e.split(':');
+    try { await api(`staff/orders/${id}/eta`, 'POST', {minutes: +mn}); toast('Customer will now see ~' + mn + ' min'); refresh(); } catch (e) { toast(e.message); }
+  });
+  $('#board').querySelectorAll('[data-s]').forEach(b => b.onclick = async () => {
+    const [id, st] = b.dataset.s.split(':');
+    if (st === 'CANCELLED' && !confirm('Cancel order #' + id + '?')) return;
+    const order = orders.find(o => o.id === +id);
+    if (st === 'COMPLETED' && order && order.type === 'PARCEL') {
+      if (!confirm('Confirm that parcel #' + id + ' was handed to the customer?')) return;
+    }
+    try { await api(`staff/orders/${id}/status`, 'POST', {status: st}); refresh(); } catch (e) { toast(e.message); }
+  });
+}
+if ($('#boardType')) {
+  $('#boardType').onchange = drawBoard;
+  $('#boardTable').oninput = drawBoard;
+}
+
+// ---------- billing ----------
+function drawBilling() {
+  const unpaid = orders.filter(o => ['UNPAID', 'PENDING', 'FAILED'].includes(o.paymentStatus) && o.status !== 'CANCELLED');
+  const paid = orders.filter(o => ['PAID', 'PARTIALLY_REFUNDED', 'REFUNDED'].includes(o.paymentStatus)).sort((a, b) => b.paidAt - a.paidAt);
+  const today = new Date().toDateString(), tp = paid.filter(o => o.paymentMethod === 'CASH' && new Date(o.paidAt).toDateString() === today);
+  $('#todayCash').textContent = rs(tp.reduce((s, o) => s + o.total - o.refundedAmount, 0)); $('#todayCount').textContent = '(' + tp.length + ' bills)';
+  const li = o => `<div class="card" style="cursor:pointer;margin-bottom:8px;${selOrder === o.id ? 'outline:2px solid var(--brand)' : ''}" data-o="${o.id}">
+    <div class="row"><b>#${o.id} · ${o.type === 'PARCEL' ? '🥡 Parcel' : '🍽️ Table ' + esc(o.table)}</b><b>${rs(o.total)}</b></div>
+    <span class="pill ${o.status}">${o.status}</span> <span class="muted small">${tm(o.createdAt)}</span></div>`;
+  $('#unpaid').innerHTML = unpaid.map(li).join('') || '<p class="muted small">No unpaid bills 🎉</p>';
+  $('#paid').innerHTML = paid.slice(0, 10).map(li).join('') || '<p class="muted small">Nothing yet</p>';
+  document.querySelectorAll('[data-o]').forEach(c => c.onclick = () => { selOrder = +c.dataset.o; drawBilling(); });
+  drawBill();
+}
+function drawBill() {
+  const o = orders.find(x => x.id === selOrder), p = $('#billPanel');
+  if (!o) { p.innerHTML = '<div class="card muted">Select an order to see its bill.</div>'; return; }
+  if (document.activeElement && document.activeElement.id === 'cash') return; // do not disturb typing
+  const wallet = ['EASYPAISA', 'JAZZCASH'].includes(o.paymentMethod);
+  const settled = ['PAID', 'PARTIALLY_REFUNDED', 'REFUNDED'].includes(o.paymentStatus);
+  const paidBox = settled
+    ? `<div class="msg ${o.paymentStatus === 'REFUNDED' ? 'info' : 'good'}">${o.paymentStatus === 'REFUNDED' ? 'Payment fully refunded' : (o.paymentMethod.includes('CARD') ? 'Card' : o.paymentMethod === 'ONLINE' ? 'Online' : 'Payment') + ' confirmed ✓'} ${o.paidAt ? new Date(o.paidAt).toLocaleString() : ''}${o.paymentMethod === 'CASH' ? `<br>Received ${rs(o.cashReceived)} · Change ${rs(o.change)}` : ''}${o.refundedAmount > 0 ? `<br>Refunded ${rs(o.refundedAmount)}` : ''}</div>
+       <button class="btn sec noprint" onclick="print()">🖨️ Print bill</button>
+       ${['ADMIN', 'MANAGER'].includes(role) && ['PAID', 'PARTIALLY_REFUNDED'].includes(o.paymentStatus) ? '<button class="btn sec noprint" id="requestRefund" style="margin-left:6px">Request refund</button>' : ''}`
+    : wallet && o.paymentStatus === 'PENDING'
+      ? `<div class="msg info">${o.paymentReference ? `Customer transaction reference: <b>${esc(o.paymentReference)}</b><br>Verify the transfer in your JazzCash/Easypaisa account before confirming.` : 'Waiting for customer to submit a wallet transaction reference.'}</div>
+        ${o.paymentReference && ['ADMIN', 'CASHIER'].includes(role) ? '<button class="btn ok" style="width:100%" id="verifyWalletBtn">Confirm verified wallet payment</button>' : ''}`
+      : o.paymentStatus === 'UNPAID'
+      ? `<label for="cash">Cash received (${esc(cfg.currency || 'Rs')})</label><input id="cash" type="number" min="0" step="1" value="${o.total}">
+       <div class="row"><span>Change to return</span><b id="chg">${rs(0)}</b></div>
+       <div id="payErr" class="msg err hide"></div>
+       <button class="btn ok" style="width:100%" id="payBtn">Record cash payment</button>`
+      : `<div class="msg info">${esc(o.paymentMethod)} payment is ${esc(o.paymentStatus.toLowerCase())}. It can only be confirmed by the payment provider.</div>`;
+  p.innerHTML = `<div class="card"><div class="row"><h3>Bill #${o.id}</h3><span class="pill ${o.paymentStatus}">${o.paymentStatus}</span></div>
+    <div class="muted small">${esc(cfg.restaurantName)} · ${o.type === 'PARCEL' ? 'Parcel' : 'Table ' + esc(o.table)} · ${new Date(o.createdAt).toLocaleString()}${o.customerName ? ' · ' + esc(o.customerName) + (o.phone ? ' · ' + esc(o.phone) : '') : ''}</div>
+    ${o.items.map(i => `<div class="row"><span>${i.qty} × ${esc(i.name)}</span><span>${rs(i.lineTotal)}</span></div>`).join('')}
+    <div class="row"><span>Subtotal</span><span>${rs(o.subtotal)}</span></div>
+    <div class="row"><span>Tax (${o.taxPercent}%)</span><span>${rs(o.tax)}</span></div>
+    <div class="row total"><span>Total</span><span>${rs(o.total)}</span></div>${paidBox}</div>`;
+  const cash = $('#cash');
+  const verifyWallet = $('#verifyWalletBtn');
+  const requestRefund = $('#requestRefund');
+  if (requestRefund) requestRefund.onclick = async () => {
+    const amount = prompt('Refund amount (maximum ' + rs(o.total - o.refundedAmount) + '):', String(o.total - o.refundedAmount));
+    if (amount === null) return;
+    const reason = prompt('Reason for refund:');
+    if (reason === null) return;
+    try {
+      await api('admin/refunds', 'POST', {orderId: o.id, amount: Number(amount), reason});
+      toast('Refund request submitted for admin approval');
+      refresh();
+    } catch (e) { toast(e.message); }
+  };
+  if (verifyWallet) verifyWallet.onclick = async () => {
+    if (!confirm('Confirm that this transaction is visible in the restaurant wallet and the amount matches the bill?')) return;
+    try { await api(`staff/orders/${o.id}/payment`, 'POST', {status: 'PAID', reference: o.paymentReference}); toast('Wallet payment verified'); refresh(); }
+    catch (e) { toast(e.message); }
+  };
+  if (cash) {
+    const upd = () => { $('#chg').textContent = rs(Math.max(0, (+cash.value || 0) - o.total)); };
+    cash.oninput = upd; upd();
+    $('#payBtn').onclick = async () => {
+      try { await api(`staff/orders/${o.id}/pay`, 'POST', {received: +cash.value}); toast('Payment recorded'); refresh(); }
+      catch (e) { $('#payErr').textContent = e.message; $('#payErr').classList.remove('hide'); }
+    };
+  }
+}
+
+// ---------- menu management ----------
+async function loadMenu() { menu = await api('menu'); $('#menuForm').classList.toggle('hide', role !== 'ADMIN'); $('#menuTools').classList.toggle('hide', role !== 'ADMIN'); drawMenu(); }
+function drawMenu() {
+  $('#catList').innerHTML = [...new Set(menu.map(m => m.category))].map(c => `<option value="${esc(c)}">`).join('');
+  $('#menuRows').innerHTML = menu.map(m => `<tr><td style="font-size:1.5rem">${m.hasImage ? `<img src="/api/img/menu/${m.id}?${rq ? rq + '&' : ''}v=${m.imgVer}" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:50%;display:block">` : icon(m)}</td><td><b>${esc(m.name)}</b><div class="small muted">${esc(m.description)}</div></td>
+    <td>${esc(m.category)}</td><td>${rs(m.price)}</td>
+    <td><button class="btn sm ${m.available ? 'ok' : 'bad'}" data-a="${m.id}">${m.available ? 'Available' : 'Sold out'}</button></td>
+    <td style="white-space:nowrap">${role === 'ADMIN' ? `<button class="btn sm sec" data-e="${m.id}">Edit</button> <button class="btn sm bad" data-d="${m.id}">Delete</button>` : ''}</td></tr>`).join('');
+  document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => editItem(+b.dataset.e));
+  document.querySelectorAll('[data-d]').forEach(b => b.onclick = async () => {
+    const m = menu.find(x => x.id == b.dataset.d);
+    if (!confirm('Delete "' + m.name + '"?')) return;
+    try { await api('admin/menu/' + m.id, 'DELETE'); toast('Deleted'); loadMenu(); } catch (e) { toast(e.message); }
+  });
+  document.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
+    const m = menu.find(x => x.id == b.dataset.a);
+    try { await api(`staff/menu/${m.id}/availability`, 'POST', {available: !m.available}); loadMenu(); } catch (e) { toast(e.message); }
+  });
+}
+let mImgNew;   // undefined = photo unchanged, '' = remove it, data: URL = new photo
+function showPrev(u) { const i = $('#mImgPrev'); if (u) { i.src = u; i.classList.remove('hide'); } else i.classList.add('hide'); $('#mImgDel').classList.toggle('hide', !u); }
+$('#mImg').onchange = async e => { try { mImgNew = await pickImage(e.target.files[0], 520, 0.78); showPrev(mImgNew); } catch (er) { toast(er.message); } };
+$('#mImgDel').onclick = () => { mImgNew = ''; $('#mImg').value = ''; showPrev(''); };
+function editItem(id) {
+  const m = menu.find(x => x.id === id); editId = id;
+  $('#mName').value = m.name; $('#mPrice').value = m.price; $('#mCat').value = m.category; $('#mIcon').value = m.icon; $('#mDesc').value = m.description; $('#mAvail').checked = m.available;
+  mImgNew = undefined; showPrev(m.hasImage ? '/api/img/menu/' + m.id + '?' + (rq ? rq + '&' : '') + 'v=' + m.imgVer : '');
+  $('#formTitle').textContent = 'Edit item #' + id; $('#cancelEdit').classList.remove('hide'); window.scrollTo(0, 0);
+}
+function resetForm() {
+  editId = null; ['mName', 'mPrice', 'mCat', 'mIcon', 'mDesc'].forEach(i => $('#' + i).value = ''); $('#mAvail').checked = true; mImgNew = undefined; $('#mImg').value = ''; showPrev('');
+  $('#formTitle').textContent = 'Add new item'; $('#cancelEdit').classList.add('hide'); $('#menuErr').classList.add('hide');
+}
+$('#cancelEdit').onclick = resetForm;
+$('#saveItem').onclick = async () => {
+  const body = {name: $('#mName').value, price: $('#mPrice').value, category: $('#mCat').value, icon: $('#mIcon').value, description: $('#mDesc').value, available: $('#mAvail').checked};
+  if (mImgNew !== undefined) body.image = mImgNew;
+  try {
+    if (editId) await api('admin/menu/' + editId, 'PUT', body); else await api('admin/menu', 'POST', body);
+    toast(editId ? 'Item updated' : 'Item added'); resetForm(); loadMenu();
+  } catch (e) { $('#menuErr').textContent = e.message; $('#menuErr').classList.remove('hide'); }
+};
+$('#mDescAi').onclick = async () => {
+  const name = $('#mName').value.trim(), category = $('#mCat').value.trim();
+  if (!name) { toast('Enter the menu item name first'); return; }
+  if (!confirm('Send this item name and category to Groq to suggest a description?')) return;
+  const button = $('#mDescAi'), status = $('#mDescAiStatus');
+  button.disabled = true; status.textContent = 'Generating suggestion…';
+  try {
+    const result = await api('admin/menu/description', 'POST', {name, category});
+    $('#mDesc').value = result.description;
+    status.textContent = `Suggested by ${result.model}; review it, then save the item.`;
+  } catch (e) { status.textContent = e.message; }
+  finally { button.disabled = false; }
+};
+
+// ---------- QR codes ----------
+function qrImg(text) { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createDataURL(6, 2); }
+async function initQr() {
+  $('#rotQr').classList.toggle('hide', role !== 'ADMIN');
+  if (!$('#baseUrl').value || /localhost|127\.0\.0\.1/i.test($('#baseUrl').value)) {
+    try { $('#baseUrl').value = (await api('qr-base')).baseUrl; }
+    catch (e) { toast('Could not determine the phone-accessible QR address: ' + e.message); }
+  }
+  drawQr();
+}
+const FLYER = `Main Dishes | Maryland Crab Soup | 12 | This soup features crab meat, vegetables, and a tomato-based broth.
+Main Dishes | Broccoli Cheddar Soup | 10 | A creamy soup made with broccoli florets, and cheddar cheese.
+Main Dishes | Spaghetti Carbonara | 25 | While originating in Italy, spaghetti carbonara is a popular noodles dish.
+Beverages | Margarita | 9 | A tequila-based cocktail that typically includes lime juice and triple sec.
+Beverages | Mint Julep | 7 | A traditional Southern cocktail made with bourbon, sugar, water, and fresh mint leaves.
+Beverages | Lemonade | 5 | A popular summertime beverage made by mixing lemon juice, water, and sugar.`;
+$('#impEx').onclick = () => { $('#impText').value = FLYER; $('#impMsg').textContent = 'Example filled. Set currency to $ in Settings, then press Import.'; };
+$('#impGo').onclick = async () => {
+  const lines = $('#impText').value.split('\n').map(l => l.trim()).filter(Boolean);
+  if (!lines.length) { $('#impMsg').textContent = 'Write at least one line first.'; return; }
+  let ok = 0, bad = [];
+  for (const [i, l] of lines.entries()) {
+    const f = l.split('|').map(x => x.trim());
+    if (f.length < 3 || !f[1] || isNaN(parseFloat(f[2]))) { bad.push(i + 1); continue; }
+    try { await api('admin/menu', 'POST', {category: f[0], name: f[1], price: parseFloat(f[2]), description: f.slice(3).join(' | ')}); ok++; } catch (e) { bad.push(i + 1); }
+  }
+  $('#impMsg').textContent = ok + ' item(s) imported.' + (bad.length ? ' Check line(s): ' + bad.join(', ') : ''); if (!bad.length) $('#impText').value = '';
+  loadMenu();
+};
+$('#menuClear').onclick = async () => {
+  if (!menu.length || !confirm('Delete ALL ' + menu.length + ' menu items? This cannot be undone.')) return;
+  const failed = [];
+  for (const m of [...menu]) {
+    try { await api('admin/menu/' + m.id, 'DELETE'); }
+    catch (e) { failed.push(m.name + ': ' + e.message); }
+  }
+  if (failed.length) {
+    $('#menuErr').textContent = 'Could not delete: ' + failed.join('; ');
+    $('#menuErr').classList.remove('hide');
+    toast('Some menu items could not be deleted');
+  } else {
+    $('#menuErr').classList.add('hide');
+    toast('Menu cleared');
+  }
+  loadMenu();
+};
+
+async function drawQr() {
+  const base = $('#baseUrl').value.trim().replace(/\/+$/, '');
+  let keys;
+  try { keys = (await api('admin/qr')).tables; } catch (e) { toast(e.message); return; }
+  const R = rq ? rq + '&' : '';
+  $('#parcelLink').textContent = base + '/?' + R + 'mode=parcel';
+  let h = '';
+  for (const t of keys) h += `<div class="card qrcard"><img alt="QR table ${t.table}" src="${qrImg(base + '/?' + R + 'table=' + t.table + '&k=' + t.key)}"><h3>🍽️ Dine-in · Table ${t.table}</h3><div class="small muted">Customer scans this QR; it opens Table ${t.table} automatically.</div><div class="small" style="margin-top:4px">Table code: <b>${t.key.match(/.{4}/g).join('-')}</b></div></div>`;
+  h += `<div class="card qrcard"><img alt="QR parcel" src="${qrImg(base + '/?' + R + 'mode=parcel')}"><h3>🥡 Parcel / Takeaway</h3><div class="small muted">No table needed. This QR opens Parcel ordering directly.</div></div>`;
+  $('#qrGrid').innerHTML = h;
+}
+$('#genQr').onclick = drawQr;
+$('#rotQr').onclick = async () => {
+  if (!confirm('All printed TABLE QR codes will stop working and you must print the new ones. Continue?')) return;
+  try { await api('admin/qr/rotate', 'POST', {}); toast('New table keys created. Print the new QR codes.'); drawQr(); } catch (e) { toast(e.message); }
+};
+
+// ---------- new order (staff places an order for a customer) ----------
+let noCart = {}, noType = 'DINE_IN';
+async function initNewOrder() {
+  menu = await api('menu');
+  $('#noTable').innerHTML = Array.from({length: cfg.tables}, (_, i) => `<option value="${i + 1}">Table ${i + 1}</option>`).join('');
+  drawNoMenu(); drawNoSummary();
+}
+function setNoType(t) {
+  noType = t; $('#noDine').classList.toggle('on', t === 'DINE_IN'); $('#noParcel').classList.toggle('on', t === 'PARCEL');
+  $('#noTableBox').classList.toggle('hide', t === 'PARCEL');
+}
+$('#noDine').onclick = () => setNoType('DINE_IN'); $('#noParcel').onclick = () => setNoType('PARCEL');
+function noChange(id, d) { const n = Math.max(0, Math.min(50, (noCart[id] || 0) + d)); if (n) noCart[id] = n; else delete noCart[id]; drawNoMenu(); drawNoSummary(); }
+function drawNoMenu() {
+  $('#noMenu').innerHTML = menu.map(m => {
+    const n = noCart[m.id] || 0;
+    const ctl = !m.available ? '<span class="soldout">Sold out</span>' : `<div class="qty"><button data-m="${m.id}" data-d="-1">−</button><b>${n}</b><button data-m="${m.id}" data-d="1">+</button></div>`;
+    return `<div class="row" style="align-items:center;${m.available ? '' : 'opacity:.5'}"><div>${icon(m, false)} <b>${esc(m.name)}</b><div class="small muted">${rs(m.price)}</div></div>${ctl}</div>`;
+  }).join('') || '<p class="muted">Menu is empty</p>';
+  $('#noMenu').querySelectorAll('[data-m]').forEach(b => b.onclick = () => noChange(+b.dataset.m, +b.dataset.d));
+}
+function drawNoSummary() {
+  let sub = 0, lines = '';
+  for (const id in noCart) { const m = menu.find(x => x.id == id); if (!m) continue; sub += m.price * noCart[id]; lines += `<div class="row"><span>${noCart[id]} × ${esc(m.name)}</span><span>${rs(m.price * noCart[id])}</span></div>`; }
+  const tax = Math.round(sub * cfg.taxPercent) / 100;
+  $('#noLines').innerHTML = lines || '<p class="muted small">No items yet</p>';
+  $('#noSums').innerHTML = sub ? `<div class="row"><span>Subtotal</span><span>${rs(sub)}</span></div><div class="row"><span>Tax (${cfg.taxPercent}%)</span><span>${rs(tax)}</span></div><div class="row total"><span>Total</span><span>${rs(sub + tax)}</span></div>` : '';
+}
+$('#noPlace').onclick = async () => {
+  const btn = $('#noPlace'); btn.disabled = true; $('#noErr').classList.add('hide');
+  try {
+    const o = await api('staff/orders', 'POST', {type: noType, table: $('#noTable').value, name: $('#noName').value, phone: $('#noPhone').value, note: $('#noNote').value,
+      items: Object.keys(noCart).map(id => ({itemId: +id, qty: noCart[id]}))});
+    toast('Order #' + o.id + ' sent to kitchen'); noCart = {}; ['noName', 'noPhone', 'noNote'].forEach(i => $('#' + i).value = '');
+    drawNoMenu(); drawNoSummary();
+  } catch (e) { $('#noErr').textContent = e.message; $('#noErr').classList.remove('hide'); }
+  finally { btn.disabled = false; }
+};
+
+// ---------- staff accounts ----------
+async function loadStaff() {
+  const list = await api('admin/staff');
+  $('#stRows').innerHTML = list.map(u => `<tr><td><b>${esc(u.username)}</b></td><td>${esc(u.role)}${u.builtIn ? ' <span class="muted small">(built-in, password set on server)</span>' : ''}</td>
+    <td>${u.builtIn ? '' : `<button class="btn sm sec" data-sp="${esc(u.username)}">Set password</button> <button class="btn sm bad" data-sd="${esc(u.username)}">Delete</button>`}</td></tr>`).join('');
+  document.querySelectorAll('[data-sp]').forEach(b => b.onclick = async () => {
+    const p = prompt('New password for ' + b.dataset.sp + ' (min 6 characters):'); if (!p) return;
+    try { await api(`admin/staff/${encodeURIComponent(b.dataset.sp)}/password`, 'POST', {password: p}); toast('Password changed'); } catch (e) { toast(e.message); }
+  });
+  document.querySelectorAll('[data-sd]').forEach(b => b.onclick = async () => {
+    if (!confirm('Delete staff account "' + b.dataset.sd + '"?')) return;
+    try { await api('admin/staff/' + encodeURIComponent(b.dataset.sd), 'DELETE'); toast('Deleted'); loadStaff(); } catch (e) { toast(e.message); }
+  });
+}
+$('#stAdd').onclick = async () => {
+  try {
+    await api('admin/staff', 'POST', {username: $('#stUser').value, password: $('#stPass').value, role: $('#stRole').value});
+    $('#stUser').value = $('#stPass').value = ''; $('#stErr').classList.add('hide'); toast('Staff account created'); loadStaff();
+  } catch (e) { $('#stErr').textContent = e.message; $('#stErr').classList.remove('hide'); }
+};
+
+// ---------- customers ----------
+async function loadCustomers() {
+  const list = await api('admin/customers');
+  $('#custCount').textContent = list.length;
+  $('#custRows').innerHTML = list.map(c => `<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.phone)}</td><td>${new Date(c.createdAt).toLocaleDateString()}</td><td>${c.orders}</td>
+    <td><button class="btn sm sec" data-r="${c.id}">Reset password</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">No customers yet</td></tr>';
+  document.querySelectorAll('[data-r]').forEach(b => b.onclick = async () => {
+    if (!confirm('Give this customer a new temporary password?')) return;
+    try {
+      const d = await api(`admin/customers/${b.dataset.r}/reset`, 'POST', {});
+      const m = $('#custMsg'); m.classList.remove('hide');
+      m.innerHTML = `Temporary password for <b>${esc(d.name)}</b> (${esc(d.phone)}): <b style="font-size:1.2rem;letter-spacing:1px">${esc(d.password)}</b><br><span class="small">Tell the customer. It is shown only once.</span>`;
+    } catch (e) { toast(e.message); }
+  });
+}
+
+async function loadPayments() {
+  try {
+    const [overview, methods, transactions, refunds, audit, merchant] = await Promise.all([
+      api('admin/payments'), api('admin/payment-methods'), api('admin/transactions'),
+      api('admin/refunds'), api('admin/audit'), api('admin/merchant')
+    ]);
+    $('#paymentCards').innerHTML = `<div class="grid">
+      <div class="card"><b>Today's revenue</b><h2>${rs(overview.today)}</h2></div><div class="card"><b>Weekly revenue</b><h2>${rs(overview.week)}</h2></div>
+      <div class="card"><b>Monthly revenue</b><h2>${rs(overview.month)}</h2></div><div class="card"><b>Total revenue</b><h2>${rs(overview.revenue)}</h2></div>
+      <div class="card"><b>Cash</b><h2>${rs(overview.cash)}</h2></div><div class="card"><b>Cards</b><h2>${rs(overview.card)}</h2></div>
+      <div class="card"><b>JazzCash</b><h2>${rs(overview.jazzCash)}</h2></div><div class="card"><b>Easypaisa</b><h2>${rs(overview.easyPaisa)}</h2></div>
+      <div class="card"><b>Online</b><h2>${rs(overview.online)}</h2></div><div class="card"><b>Refunded</b><h2>${rs(overview.refunded)}</h2></div>
+      <div class="card"><b>Paid / Pending / Failed</b><h2>${overview.paid} / ${overview.pending} / ${overview.failed}</h2></div></div>`;
+    $('#paymentMethodsList').innerHTML = Object.entries(methods.methods).map(([m,e]) => {
+      const ready = !!methods.configured[m];
+      return `<div class="row"><div><b>${esc(m.replaceAll('_',' '))}</b>${!ready ? '<div class="small muted">Configure this method before enabling</div>' : ''}</div>
+        <button class="btn sm ${e?'bad':'ok'}" data-paymethod="${esc(m)}" data-enabled="${e?'0':'1'}" ${!ready && !e ? 'disabled' : ''}>${e?'Disable':'Enable'}</button></div>`;
+    }).join('');
+    $('#paymentMethodsList').querySelectorAll('[data-paymethod]').forEach(b => b.onclick = async () => {
+      try { await api('admin/payment-methods','POST',{method:b.dataset.paymethod,enabled:b.dataset.enabled==='1'}); toast('Payment method updated'); loadPayments(); }
+      catch(e){toast(e.message);}
+    });
+    $('#payBaseUrl').value = merchant.publicBaseUrl || '';
+    $('#stripeWebhookUrl').textContent = merchant.webhookUrl || 'Save the public HTTPS URL to generate this endpoint.';
+    $('#merchantStatus').className = merchant.cardConfigured && merchant.onlineConfigured
+      ? 'msg good small'
+      : 'msg info small';
+    $('#merchantStatus').innerHTML =
+      `Stripe secret: <b>${merchant.stripeSecretConfigured ? 'Configured' : 'Missing'}</b> · ` +
+      `Webhook secret: <b>${merchant.stripeWebhookConfigured ? 'Configured' : 'Missing'}</b> · ` +
+      `JazzCash: <b>${merchant.jazzCashConfigured ? 'Configured' : 'Missing'}</b> · ` +
+      `Easypaisa: <b>${merchant.easyPaisaConfigured ? 'Configured' : 'Missing'}</b>`;
+    $('#stripeCurrency').value = merchant.stripeCurrency || '';
+    $('#jazzName').value = merchant.jazzCashAccountName || '';
+    $('#jazzNumber').value = merchant.jazzCashAccountNumber || '';
+    $('#jazzInstructions').value = merchant.jazzCashInstructions || '';
+    $('#easyName').value = merchant.easyPaisaAccountName || '';
+    $('#easyNumber').value = merchant.easyPaisaAccountNumber || '';
+    $('#easyInstructions').value = merchant.easyPaisaInstructions || '';
+    drawTransactions(transactions);
+    $('#txQuery').oninput = () => drawTransactions(transactions);
+    $('#txStatus').onchange = () => drawTransactions(transactions);
+    $('#refundRows').innerHTML = refunds.length ? refunds.map(r =>
+      `<div class="card"><div class="row"><b>${esc(r.id)} · Order #${r.orderId} · ${esc(r.customerName||'Customer')}</b><span class="pill ${r.status}">${esc(r.status)}</span></div>
+      <div>${rs(r.amount)} · Customer reason: ${esc(r.reason||'')}</div>
+      ${r.admin ? `<div class="small muted">Decision by ${esc(r.admin)} · ${new Date(r.decisionAt).toLocaleString()}${r.decisionReason ? ' · ' + esc(r.decisionReason) : ''}</div>` : ''}
+      <div style="margin-top:8px">${['PENDING','REQUESTED'].includes(r.status) ? `<button class="btn sm ok" data-rf="${esc(r.id)}" data-action="APPROVE">Approve refund</button> <button class="btn sm bad" data-rf="${esc(r.id)}" data-action="REJECT">Reject refund</button>` : r.status==='APPROVED' ? `<button class="btn sm ok" data-rf="${esc(r.id)}" data-action="COMPLETE">Process refund</button>` : r.status==='PROCESSING' ? '<span class="small muted">Stripe is processing this refund.</span>' : r.status==='FAILED' ? '<span class="small err">Stripe refund failed; check Stripe before retrying.</span>' : r.status==='REFUNDED' ? '<span class="msg good">Refund processed.</span>' : ''}</div></div>`).join('')
+      : '<p class="muted">No refund records.</p>';
+    $('#refundRows').querySelectorAll('[data-rf]').forEach(b => b.onclick = async () => {
+      let reason = '';
+      if (b.dataset.action === 'APPROVE' || b.dataset.action === 'REJECT') {
+        reason = prompt(b.dataset.action === 'APPROVE' ? 'Approval reason (optional):' : 'Reason for rejection (required):');
+        if (reason === null) return;
+      } else if (!confirm('Confirm that the refund has been sent to the customer (or authorize its Stripe processing)?')) return;
+      try { await api(`admin/refunds/${b.dataset.rf}/process`,'POST',{action:b.dataset.action,reason}); toast('Refund status updated'); loadPayments(); }
+      catch(e){toast(e.message);}
+    });
+    $('#auditRows').innerHTML = audit.length ? `<table><thead><tr><th>Date</th><th>Actor</th><th>Action</th><th>Target</th></tr></thead><tbody>${audit.slice(-100).reverse().map(a=>`<tr><td>${new Date(a.createdAt).toLocaleString()}</td><td>${esc(a.actor)}</td><td>${esc(a.action)}</td><td>${esc(a.target)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No audit entries.</p>';
+  } catch (e) { toast(e.message); }
+}
+async function loadFeedback() {
+  try {
+    const list = await api('staff/feedback');
+    const insightsButton = $('#feedbackInsightsButton');
+    insightsButton.classList.toggle('hide', !['ADMIN', 'OWNER'].includes(role));
+    insightsButton.onclick = async () => {
+      if (!confirm('Send up to 30 feedback reviews (text, type and rating only) to Groq for summarization?')) {
+        return;
+      }
+      insightsButton.disabled = true;
+      const result = $('#feedbackInsightsResult');
+      result.classList.remove('hide');
+      result.textContent = 'Summarizing feedback…';
+      try {
+        const insight = await api('staff/feedback/insights', 'POST', {});
+        result.textContent = `${insight.summary} (${insight.reviewCount} reviews · ${insight.model})`;
+      } catch (e) {
+        result.textContent = e.message;
+      } finally {
+        insightsButton.disabled = false;
+      }
+    };
+    $('#feedbackRows').innerHTML = list.length ? list.map(f => `<div class="card">
+      <div class="row"><b>${esc(f.restaurant)} · ${esc(f.type)}${f.itemName ? ' · '+esc(f.itemName) : ''}</b><span><span class="pill ${esc(f.status||'OPEN')}">${esc(f.status||'OPEN')}</span> <span class="pill">${esc(f.rating)}/5 ★</span></span></div>
+      <div class="small muted">Order #${f.orderId} · ${esc(f.customerName)}${f.department ? ' · '+esc(f.department) : ''}${f.target ? ' · '+esc(f.target) : ''} · ${new Date(f.createdAt).toLocaleString()}</div>
+      ${f.type==='FOOD' ? `<div class="small">Quality ${f.quality}/5 · Taste ${f.taste}/5 · Quantity ${f.quantity}/5 · Presentation ${f.presentation}/5 · Price ${f.price}/5</div>` : ''}
+      <p>${esc(f.review)}</p>      ${f.reply ? `<div class="msg info"><b>Reply (${esc(f.repliedBy||'staff')}):</b> ${esc(f.reply)}</div>` : `<button class="btn sm sec" data-feedback-reply="${esc(f.id)}">Reply to customer</button>`}
+      ${f.status!=='RESOLVED' ? `<div style="margin-top:8px"><button class="btn sm sec" data-feedback-status="${esc(f.id)}" data-next-status="IN_REVIEW">Mark in review</button> <button class="btn sm ok" data-feedback-status="${esc(f.id)}" data-next-status="RESOLVED">Resolve complaint</button></div>` : `<div class="small good">Action recorded by ${esc(f.actionBy||'staff')} · ${new Date(f.actionAt||f.createdAt).toLocaleString()}</div>`}
+      </div>`).join('') : '<p class="muted">No feedback for this restaurant yet.</p>';
+    $('#feedbackRows').querySelectorAll('[data-feedback-reply]').forEach(b => b.onclick = async () => {
+      const reply = prompt('Reply to this customer:'); if (reply === null) return;
+      try { await api(`staff/feedback/${b.dataset.feedbackReply}/reply`, 'POST', {reply}); toast('Reply sent'); loadFeedback(); }
+      catch (e) { toast(e.message); }
+    });
+    $('#feedbackRows').querySelectorAll('[data-feedback-status]').forEach(b => b.onclick = async () => {
+      try { await api(`staff/feedback/${b.dataset.feedbackStatus}/status`, 'POST', {status:b.dataset.nextStatus}); toast('Feedback action saved'); loadFeedback(); }
+      catch (e) { toast(e.message); }
+    });
+  } catch (e) { $('#feedbackRows').innerHTML = `<p class="msg err">${esc(e.message)}</p>`; }
+}
+let staffChatSeen = false, staffChatLatest = {};
+async function loadStaffChats() {
+  if (document.activeElement && /^chatReply-/.test(document.activeElement.id)) return;
+  try {
+    const chats = await api('staff/chats');
+    for (const c of chats) {
+      const latest = (c.messages || []).slice(-1)[0];
+      if (staffChatSeen && latest && latest.role === 'CUSTOMER' && latest.createdAt > (staffChatLatest[c.id] || 0))
+        toast('New customer message in ' + c.id);
+      staffChatLatest[c.id] = latest ? latest.createdAt : 0;
+    }
+    staffChatSeen = true;
+    $('#staffChatRows').innerHTML = chats.length ? chats.map(c => `<div class="card">
+      <div class="row"><b>${esc(c.id)} · ${esc(c.customerName)}${c.orderId ? ' · Order #'+c.orderId : ''}</b><span class="pill">${esc(c.department)}</span></div>
+      <div class="small muted">${new Date(c.updatedAt||c.createdAt).toLocaleString()}</div>
+      <div>${(c.messages||[]).map(m => `<p class="msg ${m.role==='CUSTOMER'?'info':'good'}"><b>${esc(m.sender)}:</b> ${esc(m.text)} <span class="small">${new Date(m.createdAt).toLocaleTimeString()}</span></p>`).join('')}</div>
+      <div class="two"><input id="chatReply-${esc(c.id)}" maxlength="2000" placeholder="Write a reply"><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm sec" data-chat-draft="${esc(c.id)}">AI draft</button><button class="btn sm" data-chat-reply="${esc(c.id)}">Send reply</button></div></div>
+      </div>`).join('') : '<p class="muted">No customer conversations yet.</p>';
+    $('#staffChatRows').querySelectorAll('[data-chat-reply]').forEach(b => b.onclick = async () => {
+      const input = document.getElementById('chatReply-' + b.dataset.chatReply);
+      try { await api(`chat/${encodeURIComponent(b.dataset.chatReply)}/messages`, 'POST', {message:input.value}); toast('Reply sent'); loadStaffChats(); }
+      catch (e) { toast(e.message); }
+    });
+    $('#staffChatRows').querySelectorAll('[data-chat-draft]').forEach(b => b.onclick = async () => {
+      if (!confirm('Send up to the last 8 chat messages to Groq for a reply draft? Email addresses and phone numbers are removed, but message text may contain other personal details. The draft will not be sent automatically.')) return;
+      const input = document.getElementById('chatReply-' + b.dataset.chatDraft);
+      b.disabled = true;
+      try {
+        const result = await api(`staff/chats/${encodeURIComponent(b.dataset.chatDraft)}/draft`, 'POST', {});
+        input.value = result.draft;
+        toast(`Draft ready (${result.model}); review before sending`);
+      } catch (e) { toast(e.message); }
+      finally { b.disabled = false; }
+    });
+  } catch (e) { $('#staffChatRows').innerHTML = `<p class="msg err">${esc(e.message)}</p>`; }
+}
+function drawTransactions(list) {
+  const q = ($('#txQuery').value||'').trim().toLowerCase(); const st = $('#txStatus').value;
+  const filtered = list.filter(t => (!q || (t.transactionId+' '+t.orderId+' '+t.customerName+' '+t.phone+' '+t.reference).toLowerCase().includes(q)) && (!st || t.status===st));
+  $('#transactionRows').innerHTML = filtered.length ? `<table><thead><tr><th>Transaction</th><th>Order</th><th>Customer</th><th>Method</th><th>Amount</th><th>Status</th><th>Reference</th><th>Date</th></tr></thead><tbody>${filtered.map(t=>`<tr><td>${esc(t.transactionId)}</td><td>#${t.orderId}</td><td>${esc(t.customerName)}<div class="small">${esc(t.phone)}</div></td><td>${esc(t.method)}</td><td>${rs(t.amount)}</td><td><span class="pill ${esc(t.status)}">${esc(t.status)}</span></td><td>${esc(t.reference||'-')}</td><td>${new Date(t.createdAt).toLocaleString()}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No matching transactions.</p>';
+}
+$('#saveMerchant').onclick = async () => {
+  try {
+    await api('admin/merchant','POST',{
+      STRIPE_PUBLIC_BASE_URL:$('#payBaseUrl').value,STRIPE_CURRENCY:$('#stripeCurrency').value,
+      STRIPE_SECRET_KEY:$('#stripeKey').value,STRIPE_WEBHOOK_SECRET:$('#stripeHookSecret').value,
+      JAZZCASH_ACCOUNT_NAME:$('#jazzName').value,JAZZCASH_ACCOUNT_NUMBER:$('#jazzNumber').value,JAZZCASH_INSTRUCTIONS:$('#jazzInstructions').value,
+      EASYPAISA_ACCOUNT_NAME:$('#easyName').value,EASYPAISA_ACCOUNT_NUMBER:$('#easyNumber').value,EASYPAISA_INSTRUCTIONS:$('#easyInstructions').value
+    });
+    $('#stripeKey').value = ''; $('#stripeHookSecret').value = '';
+    $('#stripeWebhookUrl').textContent = (await api('admin/merchant')).webhookUrl || 'Save the public HTTPS URL to generate this endpoint.';
+    loadPayments();
+    toast('Payment settings saved');
+  } catch(e){toast(e.message);}
+};
+// ---------- settings ----------
+function reportQueryString() {
+  const from = $('#reportFrom') ? $('#reportFrom').value : '';
+  const to = $('#reportTo') ? $('#reportTo').value : '';
+  return (from || to) ? '?' + (from ? 'from=' + encodeURIComponent(from) : '')
+    + (to ? (from ? '&' : '') + 'to=' + encodeURIComponent(to) : '') : '';
+}
+if ($('#reportApply')) $('#reportApply').onclick = loadReports;
+if ($('#reportAi')) $('#reportAi').onclick = async () => {
+  if (!confirm('Send aggregate sales and operations metrics (no customer records) to Groq for an AI summary?')) return;
+  const button = $('#reportAi'), result = $('#reportAiResult');
+  button.disabled = true; result.classList.remove('hide'); result.textContent = 'Analyzing report…';
+  try {
+    const insight = await api('admin/reports/insights' + reportQueryString(), 'POST', {});
+    result.textContent = `${insight.summary} (${insight.model})`;
+  } catch (e) { result.textContent = e.message; }
+  finally { button.disabled = false; }
+};
+if ($('#reportToday')) $('#reportToday').onclick = () => {
+  const d = new Date().toISOString().slice(0,10); $('#reportFrom').value=d; $('#reportTo').value=d; loadReports();
+};
+if ($('#reportWeek')) $('#reportWeek').onclick = () => {
+  const to = new Date(), from = new Date(Date.now()-6*86400000);
+  $('#reportFrom').value=from.toISOString().slice(0,10); $('#reportTo').value=to.toISOString().slice(0,10); loadReports();
+};
+if ($('#reportAll')) $('#reportAll').onclick = () => { $('#reportFrom').value=''; $('#reportTo').value=''; loadReports(); };
+async function loadReports() {
+  try {
+    const r = await api('admin/reports' + reportQueryString());
+    $('#reportData').innerHTML = `
+      <div class="grid"><div class="card"><b>Orders</b><div>${r.totalOrders}</div></div>
+      <div class="card"><b>Completed</b><div>${r.completed}</div></div>
+      <div class="card"><b>Pending</b><div>${r.pending}</div></div>
+      <div class="card"><b>Cancelled</b><div>${r.cancelled}</div></div>
+      <div class="card"><b>Total sales</b><div>${rs(r.totalSales)}</div></div>
+      <div class="card"><b>Average order</b><div>${rs(r.averageOrder)}</div></div>
+      <div class="card"><b>Dine-in / Parcel</b><div>${r.dineIn} / ${r.parcel}</div></div>
+      <div class="card"><b>Dine-in / Parcel sales</b><div>${rs(r.dineInSales)} / ${rs(r.parcelSales)}</div></div>
+      <div class="card"><b>Table turnovers</b><div>${r.tableTurnover}</div></div>
+      <div class="card"><b>Peak hour</b><div>${esc(r.peakHour)}</div></div></div>
+      <h3>Payment methods</h3>${Object.entries(r.paymentMethods).map(([k,v]) => `<div class="row"><span>${esc(k)}</span><b>${v}</b></div>`).join('')}
+      <h3>Top items</h3>${Object.entries(r.topItems).sort((a,b)=>b[1]-a[1]).map(([k,v]) => `<div class="row"><span>${esc(k)}</span><b>${v} sold</b></div>`).join('')}
+      <h3>Popular categories</h3>${Object.entries(r.categories).sort((a,b)=>b[1]-a[1]).map(([k,v]) => `<div class="row"><span>${esc(k)}</span><b>${v} items</b></div>`).join('')}`;
+    $('#reportCsv').onclick = () => {
+      const rows = [['Metric','Value'],['Orders',r.totalOrders],['Completed',r.completed],['Pending',r.pending],['Cancelled',r.cancelled],['Total sales',r.totalSales],['Average order',r.averageOrder],['Dine-in',r.dineIn],['Parcel',r.parcel],['Dine-in sales',r.dineInSales],['Parcel sales',r.parcelSales],['Table turnovers',r.tableTurnover],['Peak hour',r.peakHour]];
+      Object.entries(r.topItems).forEach(([k,v]) => rows.push(['Top item: '+k,v]));
+      const csv = rows.map(row => row.map(v => '"' + String(v).replace(/"/g,'""') + '"').join(',')).join('\n');
+      const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'})); link.download = 'tableturn-report.csv'; link.click(); URL.revokeObjectURL(link.href);
+    };
+  } catch (e) { $('#reportData').innerHTML = '<p class="msg err">' + esc(e.message) + '</p>'; }
+}
+let logoNew;   // undefined = unchanged, '' = remove, data: URL = new
+function showLogo(u) { const i = $('#sLogoPrev'); if (u) { i.src = u; i.classList.remove('hide'); } else i.classList.add('hide'); $('#sLogoDel').classList.toggle('hide', !u); }
+$('#sLogo').onchange = async e => { try { logoNew = await pickImage(e.target.files[0], 256, 0.85); showLogo(logoNew); } catch (er) { toast(er.message); } };
+$('#sLogoDel').onclick = () => { logoNew = ''; $('#sLogo').value = ''; showLogo(''); };
+let pamNew;   // undefined = unchanged, '' = remove, data: URL = new
+function showPam(u) { const i = $('#sPamPrev'); if (u) { i.src = u; i.classList.remove('hide'); } else i.classList.add('hide'); $('#sPamDel').classList.toggle('hide', !u); }
+$('#sPam').onchange = async e => { try { pamNew = await pickImage(e.target.files[0], 1400, 0.85); showPam(pamNew); } catch (er) { toast(er.message); } };
+$('#sPamDel').onclick = () => { pamNew = ''; $('#sPam').value = ''; showPam(''); };
+function initSettings() {
+  $('#sName').value = cfg.restaurantName; $('#sTables').value = cfg.tables; $('#sTax').value = cfg.taxPercent;
+  $('#sCur').value = cfg.currency || 'Rs'; $('#sTag').value = cfg.tagline || ''; $('#sPhone').value = cfg.phone || '';
+  $('#sOwnerPhone').value = cfg.ownerPhone || ''; $('#sSupportPhone').value = cfg.supportPhone || '';
+  $('#sKitchenPhone').value = cfg.kitchenPhone || ''; $('#sServicePhone').value = cfg.servicePhone || '';
+  $('#sAddr').value = cfg.address || ''; $('#sWeb').value = cfg.website || '';
+  $('#sPrep').value = cfg.prepMinutes || 15; pamNew = undefined; showPam(cfg.hasPamphlet ? '/api/img/pamphlet?' + (rq ? rq + '&' : '') + 'v=' + cfg.pamphletVer : '');
+  $('#sHours').value = cfg.openingHours || ''; $('#sOpen').checked = cfg.restaurantOpen !== false;
+  logoNew = undefined; showLogo(cfg.hasLogo ? '/api/img/logo?' + (rq ? rq + '&' : '') + 'v=' + cfg.logoVer : '');
+}
+$('#saveSet').onclick = async () => {
+  try {
+    cfg = await api('admin/settings', 'POST', {restaurantName: $('#sName').value, tables: $('#sTables').value, taxPercent: $('#sTax').value, currency: $('#sCur').value, tagline: $('#sTag').value, phone: $('#sPhone').value, ownerPhone: $('#sOwnerPhone').value, supportPhone: $('#sSupportPhone').value, kitchenPhone: $('#sKitchenPhone').value, servicePhone: $('#sServicePhone').value, address: $('#sAddr').value, website: $('#sWeb').value, prepMinutes: $('#sPrep').value, openingHours: $('#sHours').value, restaurantOpen: $('#sOpen').checked, ...(logoNew !== undefined ? {logo: logoNew} : {}), ...(pamNew !== undefined ? {pamphlet: pamNew} : {})});
+    logoNew = undefined; pamNew = undefined;
+    $('#rname').textContent = cfg.restaurantName + ' – Staff'; $('#setErr').classList.add('hide'); toast('Settings saved');
+  } catch (e) { $('#setErr').textContent = e.message; $('#setErr').classList.remove('hide'); }
+};
+
+if (token && role) start();
+</script>
+</body>
+</html>

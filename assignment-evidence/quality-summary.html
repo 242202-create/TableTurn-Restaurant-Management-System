@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>TableTurn Assignment 3 Quality Evidence</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 40px; color: #18212f; }
+    h1 { color: #b85c00; }
+    table { border-collapse: collapse; width: 100%; max-width: 900px; }
+    th, td { border: 1px solid #ccd4df; padding: 12px; text-align: left; }
+    th { background: #f2f5f8; }
+    .pass { color: #147a39; font-weight: bold; }
+    .fail { color: #b42318; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>TableTurn Assignment 3 - Verification Evidence</h1>
+  <p>Verification snapshot from the local Maven run on 13 December 2026.</p>
+  <table>
+    <tr><th>Check</th><th>Result</th><th>Status</th></tr>
+    <tr><td>JUnit tests</td><td>71 passed, 0 failed, 0 errors</td><td class="pass">PASS</td></tr>
+    <tr><td>Whole-project line coverage</td><td>69.32% (2,122 / 3,064 lines)</td><td class="fail">BELOW GATE</td></tr>
+    <tr><td>JaCoCo quality gate</td><td>Minimum 70%; observed 69.32%</td><td class="fail">FAIL</td></tr>
+    <tr><td>Checkstyle</td><td>0 violations</td><td class="pass">PASS</td></tr>
+    <tr><td>PMD</td><td>0 violations</td><td class="pass">PASS</td></tr>
+    <tr><td>CPD</td><td>0 duplicate blocks</td><td class="pass">PASS</td></tr>
+    <tr><td>SpotBugs</td><td>0 findings</td><td class="pass">PASS</td></tr>
+    <tr><td>Overall <code>mvn clean verify</code></td><td>Stopped at JaCoCo coverage check after tests passed</td><td class="fail">FAIL</td></tr>
+  </table>
+  <p>Static-analysis counts are from the available <code>quality-reports/after</code> XML reports.
+    No Git metadata or <code>.github/workflows/build.yml</code> is present in this workspace,
+    so Git history and CI trigger claims are not verified here.</p>
+</body>
+</html>
