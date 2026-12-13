@@ -1,0 +1,233 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReportingService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">TableTurn</a> &gt; <a href="index.source.html" class="el_package">tableturn</a> &gt; <span class="el_source">ReportingService.java</span></div><h1>ReportingService.java</h1><pre class="source lang-java linenums">package tableturn;
+
+import java.time.LocalDateTime;
+import java.util.Date;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Builds report and transaction views from restaurant orders.
+ */
+final class ReportingService {
+    private final Store store;
+
+<span class="fc" id="L16">    ReportingService(Store store) {</span>
+<span class="fc" id="L17">        this.store = store;</span>
+<span class="fc" id="L18">    }</span>
+
+    Map&lt;String, Object&gt; reports(Map&lt;String, String&gt; filters) {
+<span class="fc" id="L21">        int total = 0;</span>
+<span class="fc" id="L22">        int completed = 0;</span>
+<span class="fc" id="L23">        int cancelled = 0;</span>
+<span class="fc" id="L24">        int pending = 0;</span>
+<span class="fc" id="L25">        double sales = 0;</span>
+<span class="fc" id="L26">        Map&lt;String, Integer&gt; categories = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L27">        Map&lt;String, Integer&gt; methods = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L28">        Map&lt;String, Integer&gt; topItems = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L29">        Map&lt;Integer, Integer&gt; peakHours = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L30">        Map&lt;String, Double&gt; typeSales = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L31">        Map&lt;String, Integer&gt; tableTurns = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L32">        int dine = 0;</span>
+<span class="fc" id="L33">        int parcel = 0;</span>
+<span class="fc" id="L34">        String from = filters.getOrDefault(&quot;from&quot;, &quot;&quot;);</span>
+<span class="fc" id="L35">        String to = filters.getOrDefault(&quot;to&quot;, &quot;&quot;);</span>
+<span class="fc" id="L36">        String method = filters.getOrDefault(&quot;method&quot;, &quot;&quot;);</span>
+<span class="fc bfc" id="L37" title="All 2 branches covered.">        for (Order order : store.orderRecords()) {</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">            if (!from.isEmpty()</span>
+<span class="pc bpc" id="L39" title="1 of 2 branches missed.">                    &amp;&amp; order.createdAt &lt; store.parseDateForService(from, false)) {</span>
+<span class="nc" id="L40">                continue;</span>
+            }
+<span class="fc bfc" id="L42" title="All 2 branches covered.">            if (!to.isEmpty()</span>
+<span class="pc bpc" id="L43" title="1 of 2 branches missed.">                    &amp;&amp; order.createdAt &gt; store.parseDateForService(to, true)) {</span>
+<span class="nc" id="L44">                continue;</span>
+            }
+<span class="pc bpc" id="L46" title="1 of 2 branches missed.">            if (!method.isEmpty()</span>
+<span class="nc bnc" id="L47" title="All 2 branches missed.">                    &amp;&amp; !order.paymentMethod.equalsIgnoreCase(method)) {</span>
+<span class="nc" id="L48">                continue;</span>
+            }
+<span class="fc" id="L50">            total++;</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">            if (&quot;COMPLETED&quot;.equals(order.status)) {</span>
+<span class="fc" id="L52">                completed++;</span>
+<span class="fc" id="L53">                double net = order.total - order.refundedAmount;</span>
+<span class="fc" id="L54">                sales += net;</span>
+<span class="fc" id="L55">                typeSales.merge(order.type, net, Double::sum);</span>
+<span class="pc bpc" id="L56" title="1 of 4 branches missed.">                if (&quot;DINE_IN&quot;.equals(order.type) &amp;&amp; !order.table.isBlank()) {</span>
+<span class="fc" id="L57">                    String tableDay = order.table + &quot;:&quot; + new Date(order.createdAt)</span>
+<span class="fc" id="L58">                            .toInstant()</span>
+<span class="fc" id="L59">                            .atZone(java.time.ZoneId.systemDefault())</span>
+<span class="fc" id="L60">                            .toLocalDate();</span>
+<span class="fc" id="L61">                    tableTurns.merge(tableDay, 1, Integer::sum);</span>
+                }
+            }
+<span class="pc bpc" id="L64" title="1 of 2 branches missed.">            if (&quot;CANCELLED&quot;.equals(order.status)) {</span>
+<span class="nc" id="L65">                cancelled++;</span>
+            }
+<span class="fc bfc" id="L67" title="All 2 branches covered.">            if (!&quot;COMPLETED&quot;.equals(order.status)</span>
+<span class="pc bpc" id="L68" title="1 of 2 branches missed.">                    &amp;&amp; !&quot;CANCELLED&quot;.equals(order.status)) {</span>
+<span class="fc" id="L69">                pending++;</span>
+            }
+<span class="fc bfc" id="L71" title="All 2 branches covered.">            if (&quot;DINE_IN&quot;.equals(order.type)) {</span>
+<span class="fc" id="L72">                dine++;</span>
+            } else {
+<span class="fc" id="L74">                parcel++;</span>
+            }
+<span class="pc bpc" id="L76" title="1 of 2 branches missed.">            methods.merge(order.paymentMethod.isEmpty()</span>
+<span class="pc" id="L77">                    ? &quot;CASH&quot; : order.paymentMethod, 1, Integer::sum);</span>
+<span class="fc" id="L78">            LocalDateTime created = java.time.Instant.ofEpochMilli(order.createdAt)</span>
+<span class="fc" id="L79">                    .atZone(java.time.ZoneId.systemDefault())</span>
+<span class="fc" id="L80">                    .toLocalDateTime();</span>
+<span class="fc" id="L81">            peakHours.merge(created.getHour(), 1, Integer::sum);</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">            for (OrderItem item : order.items) {</span>
+<span class="fc" id="L83">                MenuItem menuItem = store.findMenuForService(item.itemId);</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">                String category = menuItem == null</span>
+<span class="fc" id="L85">                        ? &quot;Uncategorized&quot; : menuItem.category;</span>
+<span class="fc" id="L86">                categories.merge(category, item.qty, Integer::sum);</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">                topItems.merge(menuItem == null ? &quot;Unknown item&quot; : menuItem.name,</span>
+<span class="fc" id="L88">                        item.qty, Integer::sum);</span>
+<span class="fc" id="L89">            }</span>
+<span class="fc" id="L90">        }</span>
+<span class="fc" id="L91">        Map&lt;String, Object&gt; result = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L92">        result.put(&quot;totalOrders&quot;, total);</span>
+<span class="fc" id="L93">        result.put(&quot;completed&quot;, completed);</span>
+<span class="fc" id="L94">        result.put(&quot;cancelled&quot;, cancelled);</span>
+<span class="fc" id="L95">        result.put(&quot;pending&quot;, pending);</span>
+<span class="fc" id="L96">        result.put(&quot;totalSales&quot;, store.roundForService(sales));</span>
+<span class="fc" id="L97">        result.put(&quot;dineIn&quot;, dine);</span>
+<span class="fc" id="L98">        result.put(&quot;parcel&quot;, parcel);</span>
+<span class="fc" id="L99">        result.put(&quot;paymentMethods&quot;, methods);</span>
+<span class="fc" id="L100">        result.put(&quot;categories&quot;, categories);</span>
+<span class="fc" id="L101">        result.put(&quot;topItems&quot;, topItems);</span>
+<span class="fc" id="L102">        result.put(&quot;averageOrder&quot;,</span>
+<span class="pc bpc" id="L103" title="1 of 2 branches missed.">                store.roundForService(completed == 0 ? 0 : sales / completed));</span>
+<span class="fc" id="L104">        result.put(&quot;parcelSales&quot;,</span>
+<span class="fc" id="L105">                store.roundForService(typeSales.getOrDefault(&quot;PARCEL&quot;, 0d)));</span>
+<span class="fc" id="L106">        result.put(&quot;dineInSales&quot;,</span>
+<span class="fc" id="L107">                store.roundForService(typeSales.getOrDefault(&quot;DINE_IN&quot;, 0d)));</span>
+<span class="fc" id="L108">        result.put(&quot;tableTurnover&quot;,</span>
+<span class="fc" id="L109">                tableTurns.values().stream().mapToInt(Integer::intValue).sum());</span>
+<span class="fc" id="L110">        int peakHour = peakHours.entrySet().stream()</span>
+<span class="fc" id="L111">                .max(Map.Entry.comparingByValue())</span>
+<span class="fc" id="L112">                .map(Map.Entry::getKey)</span>
+<span class="fc" id="L113">                .orElse(-1);</span>
+<span class="fc" id="L114">        result.put(&quot;peakHour&quot;,</span>
+<span class="pc bpc" id="L115" title="1 of 2 branches missed.">                peakHour &lt; 0 ? &quot;-&quot; : String.format(Locale.ROOT, &quot;%02d:00&quot;, peakHour));</span>
+<span class="fc" id="L116">        return result;</span>
+    }
+
+    List&lt;Object&gt; transactions(Map&lt;String, String&gt; filters) {
+<span class="fc" id="L120">        List&lt;Object&gt; transactionResult = new java.util.ArrayList&lt;Object&gt;();</span>
+<span class="fc bfc" id="L121" title="All 2 branches covered.">        for (int index = store.orderRecords().size() - 1; index &gt;= 0; index--) {</span>
+<span class="fc" id="L122">            Order order = store.orderRecords().get(index);</span>
+<span class="pc bpc" id="L123" title="1 of 2 branches missed.">            String method = order.paymentMethod.isEmpty()</span>
+<span class="pc" id="L124">                    ? &quot;CASH&quot; : order.paymentMethod;</span>
+<span class="fc" id="L125">            String query = filters.getOrDefault(&quot;query&quot;, &quot;&quot;).toLowerCase();</span>
+<span class="fc" id="L126">            String methodFilter = filters.getOrDefault(&quot;method&quot;, &quot;&quot;);</span>
+<span class="fc" id="L127">            String statusFilter = filters.getOrDefault(&quot;status&quot;, &quot;&quot;);</span>
+<span class="pc bpc" id="L128" title="1 of 2 branches missed.">            if (!query.isEmpty()</span>
+<span class="nc bnc" id="L129" title="All 2 branches missed.">                    &amp;&amp; !(&quot;TT-&quot; + order.id).toLowerCase().contains(query)</span>
+<span class="nc bnc" id="L130" title="All 4 branches missed.">                    &amp;&amp; !String.valueOf(order.id).contains(query)</span>
+                    &amp;&amp; !(order.paymentReference != null
+<span class="nc bnc" id="L132" title="All 4 branches missed.">                            &amp;&amp; order.paymentReference.toLowerCase().contains(query))</span>
+                    &amp;&amp; !(order.customerName != null
+<span class="nc bnc" id="L134" title="All 4 branches missed.">                            &amp;&amp; order.customerName.toLowerCase().contains(query))</span>
+<span class="nc bnc" id="L135" title="All 2 branches missed.">                    &amp;&amp; !(order.phone != null &amp;&amp; order.phone.contains(query))) {</span>
+<span class="nc" id="L136">                continue;</span>
+            }
+<span class="pc bpc" id="L138" title="1 of 2 branches missed.">            if (!methodFilter.isEmpty()</span>
+<span class="nc bnc" id="L139" title="All 2 branches missed.">                    &amp;&amp; !method.equalsIgnoreCase(methodFilter)) {</span>
+<span class="nc" id="L140">                continue;</span>
+            }
+<span class="fc bfc" id="L142" title="All 2 branches covered.">            if (!statusFilter.isEmpty()</span>
+<span class="fc bfc" id="L143" title="All 2 branches covered.">                    &amp;&amp; !order.paymentStatus.equalsIgnoreCase(statusFilter)) {</span>
+<span class="fc" id="L144">                continue;</span>
+            }
+<span class="fc" id="L146">            Map&lt;String, Object&gt; transaction = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L147">            transaction.put(&quot;transactionId&quot;, &quot;TT-&quot; + order.id);</span>
+<span class="fc" id="L148">            transaction.put(&quot;orderId&quot;, order.id);</span>
+<span class="fc" id="L149">            transaction.put(&quot;customerName&quot;, order.customerName);</span>
+<span class="fc" id="L150">            transaction.put(&quot;phone&quot;, order.phone);</span>
+<span class="fc" id="L151">            transaction.put(&quot;method&quot;, method);</span>
+<span class="fc" id="L152">            transaction.put(&quot;amount&quot;, order.total);</span>
+<span class="fc" id="L153">            transaction.put(&quot;createdAt&quot;, order.createdAt);</span>
+<span class="fc" id="L154">            transaction.put(&quot;status&quot;, order.paymentStatus);</span>
+<span class="fc" id="L155">            transaction.put(&quot;reference&quot;, order.paymentReference);</span>
+<span class="fc" id="L156">            transaction.put(&quot;refundedAmount&quot;, order.refundedAmount);</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">            transaction.put(&quot;refundStatus&quot;, order.refundedAmount &lt;= 0 ? &quot;NONE&quot;</span>
+<span class="fc bfc" id="L158" title="All 2 branches covered.">                    : order.refundedAmount &gt;= order.total</span>
+<span class="fc" id="L159">                            ? &quot;COMPLETED&quot; : &quot;PARTIALLY_REFUNDED&quot;);</span>
+<span class="fc" id="L160">            transactionResult.add(transaction);</span>
+        }
+<span class="fc" id="L162">        return transactionResult;</span>
+    }
+
+    Map&lt;String, Object&gt; paymentOverview() {
+<span class="fc" id="L166">        double revenue = 0;</span>
+<span class="fc" id="L167">        double cash = 0;</span>
+<span class="fc" id="L168">        double card = 0;</span>
+<span class="fc" id="L169">        double jazz = 0;</span>
+<span class="fc" id="L170">        double easypaisa = 0;</span>
+<span class="fc" id="L171">        double online = 0;</span>
+<span class="fc" id="L172">        double refunds = 0;</span>
+<span class="fc" id="L173">        int paid = 0;</span>
+<span class="fc" id="L174">        int pending = 0;</span>
+<span class="fc" id="L175">        int failed = 0;</span>
+<span class="fc" id="L176">        long day = Store.ONE_DAY_MILLIS;</span>
+<span class="fc" id="L177">        long now = System.currentTimeMillis();</span>
+<span class="fc" id="L178">        double today = 0;</span>
+<span class="fc" id="L179">        double week = 0;</span>
+<span class="fc" id="L180">        double month = 0;</span>
+<span class="fc bfc" id="L181" title="All 2 branches covered.">        for (Order order : store.orderRecords()) {</span>
+<span class="fc" id="L182">            if (List.of(&quot;PAID&quot;, &quot;PARTIALLY_REFUNDED&quot;, &quot;REFUNDED&quot;)</span>
+<span class="fc bfc" id="L183" title="All 2 branches covered.">                    .contains(order.paymentStatus)) {</span>
+<span class="fc" id="L184">                double net = order.total - order.refundedAmount;</span>
+<span class="fc" id="L185">                revenue += net;</span>
+<span class="fc" id="L186">                paid++;</span>
+<span class="fc bfc" id="L187" title="All 2 branches covered.">                if (&quot;CASH&quot;.equals(order.paymentMethod)) {</span>
+<span class="fc" id="L188">                    cash += net;</span>
+<span class="pc bpc" id="L189" title="1 of 2 branches missed.">                } else if (order.paymentMethod.contains(&quot;CARD&quot;)) {</span>
+<span class="nc" id="L190">                    card += net;</span>
+<span class="pc bpc" id="L191" title="1 of 2 branches missed.">                } else if (&quot;JAZZCASH&quot;.equals(order.paymentMethod)) {</span>
+<span class="fc" id="L192">                    jazz += net;</span>
+<span class="nc bnc" id="L193" title="All 2 branches missed.">                } else if (&quot;EASYPAISA&quot;.equals(order.paymentMethod)) {</span>
+<span class="nc" id="L194">                    easypaisa += net;</span>
+                } else {
+<span class="nc" id="L196">                    online += net;</span>
+                }
+<span class="fc bfc" id="L198" title="All 2 branches covered.">                if (now - order.paidAt &lt;= day) {</span>
+<span class="fc" id="L199">                    today += net;</span>
+                }
+<span class="fc bfc" id="L201" title="All 2 branches covered.">                if (now - order.paidAt &lt;= 7 * day) {</span>
+<span class="fc" id="L202">                    week += net;</span>
+                }
+<span class="pc bpc" id="L204" title="1 of 2 branches missed.">                if (now - order.paidAt &lt;= 30 * day) {</span>
+<span class="fc" id="L205">                    month += net;</span>
+                }
+<span class="fc" id="L207">            } else if (List.of(&quot;PENDING&quot;, &quot;UNPAID&quot;)</span>
+<span class="pc bpc" id="L208" title="1 of 2 branches missed.">                    .contains(order.paymentStatus)) {</span>
+<span class="fc" id="L209">                pending++;</span>
+<span class="nc bnc" id="L210" title="All 2 branches missed.">            } else if (&quot;FAILED&quot;.equals(order.paymentStatus)) {</span>
+<span class="nc" id="L211">                failed++;</span>
+            }
+<span class="fc" id="L213">            refunds += order.refundedAmount;</span>
+<span class="fc" id="L214">        }</span>
+<span class="fc" id="L215">        Map&lt;String, Object&gt; overview = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L216">        overview.put(&quot;revenue&quot;, store.roundForService(revenue));</span>
+<span class="fc" id="L217">        overview.put(&quot;cash&quot;, store.roundForService(cash));</span>
+<span class="fc" id="L218">        overview.put(&quot;card&quot;, store.roundForService(card));</span>
+<span class="fc" id="L219">        overview.put(&quot;jazzCash&quot;, store.roundForService(jazz));</span>
+<span class="fc" id="L220">        overview.put(&quot;easyPaisa&quot;, store.roundForService(easypaisa));</span>
+<span class="fc" id="L221">        overview.put(&quot;online&quot;, store.roundForService(online));</span>
+<span class="fc" id="L222">        overview.put(&quot;refunded&quot;, store.roundForService(refunds));</span>
+<span class="fc" id="L223">        overview.put(&quot;paid&quot;, paid);</span>
+<span class="fc" id="L224">        overview.put(&quot;pending&quot;, pending);</span>
+<span class="fc" id="L225">        overview.put(&quot;failed&quot;, failed);</span>
+<span class="fc" id="L226">        overview.put(&quot;today&quot;, store.roundForService(today));</span>
+<span class="fc" id="L227">        overview.put(&quot;week&quot;, store.roundForService(week));</span>
+<span class="fc" id="L228">        overview.put(&quot;month&quot;, store.roundForService(month));</span>
+<span class="fc" id="L229">        overview.put(&quot;methods&quot;, store.paymentMethodRecords());</span>
+<span class="fc" id="L230">        return overview;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.0000</span></div></body></html>

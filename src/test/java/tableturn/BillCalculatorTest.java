@@ -5,7 +5,7 @@ import static org.junit.Assert.*;
 
 public class BillCalculatorTest {
     @Test
-    public void calculatesSubtotalTaxAndTotal() {
+    public void calculate_validItems_returnsSubtotalTaxAndTotal() {
         BillCalculator calculator = new BillCalculator(5);
         BillCalculator.Bill bill = calculator.calculate(1000, 2);
         assertEquals(2000, bill.subtotal(), 0.001);
@@ -14,7 +14,7 @@ public class BillCalculatorTest {
     }
 
     @Test
-    public void roundsDecimalHalfCentsWithoutBinaryFloatingPointLoss() {
+    public void calculate_halfCents_roundsDecimally() {
         BillCalculator.Bill bill = new BillCalculator(5).calculate(19.995, 1);
 
         assertEquals(20.00, bill.subtotal(), 0.001);
@@ -23,7 +23,7 @@ public class BillCalculatorTest {
     }
 
     @Test
-    public void rejectsNegativeOrNonFiniteValues() {
+    public void calculate_negativeOrNonFinite_throws() {
         BillCalculator calculator = new BillCalculator(5);
         try {
             calculator.calculate(-1, 1);
@@ -41,7 +41,7 @@ public class BillCalculatorTest {
     }
 
     @Test
-    public void quantityMustBeWithinOrderLimit() {
+    public void calculate_quantityOutsideLimit_throws() {
         BillCalculator calculator = new BillCalculator(5);
         try {
             calculator.calculate(100, 51);

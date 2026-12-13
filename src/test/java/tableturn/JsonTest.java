@@ -7,7 +7,7 @@ import static org.junit.Assert.*;
 
 public class JsonTest {
     @Test
-    public void validJsonObjectRoundTrip() {
+    public void parse_validObject_roundTrips() {
         Map<String, Object> input = new LinkedHashMap<>();
         input.put("name", "TableTurn");
         input.put("tables", 10.0);
@@ -18,7 +18,7 @@ public class JsonTest {
     }
 
     @Test
-    public void invalidJsonThrowsException() {
+    public void parse_invalidJson_throws() {
         try {
             Json.parse("{");
             fail("Expected invalid JSON exception");
@@ -29,7 +29,7 @@ public class JsonTest {
     }
 
     @Test
-    public void finiteNumberReturnsValueAndInvalidNumberReturnsNan() {
+    public void number_finiteOrInvalid_returnsValueOrNaN() {
         assertEquals(12.5, Json.n("12.5"), 0.0001);
         assertTrue(Double.isNaN(Json.n("not-a-number")));
     }

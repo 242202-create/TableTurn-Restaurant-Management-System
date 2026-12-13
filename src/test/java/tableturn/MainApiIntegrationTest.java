@@ -48,7 +48,7 @@ public class MainApiIntegrationTest {
     }
 
     @Test
-    public void publicRoutesAndStaticFilesReturnExpectedResponses() throws Exception {
+    public void get_publicRoutesAndStaticFiles_returnsExpected() throws Exception {
         assertTrue(!Main.lanIp().isBlank());
         assertEquals(200, get("/api/health").statusCode());
         assertEquals(200, get("/api/config").statusCode());
@@ -84,7 +84,7 @@ public class MainApiIntegrationTest {
     }
 
     @Test
-    public void staffAuthenticationAndProtectedRoutesWork() throws Exception {
+    public void request_staffProtectedRoutes_requiresAuthentication() throws Exception {
         String password = System.getenv("TT_ADMIN_PASS");
         if (password == null || password.isBlank()) password = "admin123";
         HttpResponse<String> login = request("POST", "/api/login",
@@ -113,7 +113,7 @@ public class MainApiIntegrationTest {
     }
 
     @Test
-    public void invalidAuthenticationAndRequestBodiesAreHandled() throws Exception {
+    public void request_invalidAuthOrBody_isHandled() throws Exception {
         assertEquals(401, get("/api/staff/orders").statusCode());
         assertEquals(401, request("POST", "/api/staff/feedback/insights", "{}").statusCode());
         assertEquals(401, request("POST", "/api/staff/chats/CH-1/draft", "{}").statusCode());
@@ -127,7 +127,7 @@ public class MainApiIntegrationTest {
     }
 
     @Test
-    public void invalidMainPortIsRejectedBeforeServerStartup() throws Exception {
+    public void main_invalidPort_rejectsBeforeStartup() throws Exception {
         try {
             Main.main(new String[]{"-1"});
             org.junit.Assert.fail("Expected invalid port failure");
@@ -137,7 +137,7 @@ public class MainApiIntegrationTest {
     }
 
     @Test
-    public void platformRoutesAndAuthorizationAreHandled() throws Exception {
+    public void request_platformRoutes_checksAuthorization() throws Exception {
         assertEquals(401, get("/api/platform/restaurants").statusCode());
         assertEquals(401, request("POST", "/api/platform/login",
                 Json.stringify(Map.of("password", "wrong"))).statusCode());
@@ -161,7 +161,7 @@ public class MainApiIntegrationTest {
     }
 
     @Test
-    public void endToEndApiMutationWorkflowIsHandled() throws Exception {
+    public void request_fullMutationWorkflow_succeeds() throws Exception {
         backupData();
         String adminPassword = System.getenv("TT_ADMIN_PASS");
         if (adminPassword == null || adminPassword.isBlank()) adminPassword = "admin123";

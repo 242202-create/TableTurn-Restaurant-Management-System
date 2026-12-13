@@ -12,7 +12,7 @@ import static org.junit.Assert.assertTrue;
  */
 public class AutoSaveServiceTest {
     @Test
-    public void startIsIdempotentAndCloseStopsTheWorker() throws Exception {
+    public void start_calledTwiceThenClose_stopsWorker() throws Exception {
         CountDownLatch started = new CountDownLatch(1);
         AtomicInteger calls = new AtomicInteger();
         AutoSaveService service = new AutoSaveService(() -> {

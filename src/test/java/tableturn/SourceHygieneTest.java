@@ -13,7 +13,7 @@ import static org.junit.Assert.assertTrue;
  */
 public class SourceHygieneTest {
     @Test
-    public void productionSourcesContainNoDebugOrUnfinishedMarkers() throws Exception {
+    public void productionSources_scan_haveNoDebugMarkers() throws Exception {
         Path sourceRoot = Path.of("src", "main", "java");
         List<String> violations = new ArrayList<>();
         try (var paths = Files.walk(sourceRoot)) {

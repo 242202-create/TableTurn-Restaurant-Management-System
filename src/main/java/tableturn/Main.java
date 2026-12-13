@@ -387,7 +387,9 @@ public class Main {
             try {
                 m.put(java.net.URLDecoder.decode(kv.substring(0, i), StandardCharsets.UTF_8),
                       java.net.URLDecoder.decode(kv.substring(i + 1), StandardCharsets.UTF_8));
-            } catch (IllegalArgumentException ignored) {}
+            } catch (IllegalArgumentException badParam) {
+                LOGGER.log(Level.WARNING, "Skipping badly encoded query parameter", badParam);
+            }
         }
         return m;
     }
@@ -428,7 +430,9 @@ public class Main {
         try {
             Object o = Json.parse(txt);
             if (o instanceof Map) return (Map<String, Object>) o;
-        } catch (RuntimeException ignored) {}
+        } catch (RuntimeException badJson) {
+            LOGGER.log(Level.WARNING, "Request body is not valid JSON", badJson);
+        }
         throw new ApiException(400, "Invalid request data");
     }
 

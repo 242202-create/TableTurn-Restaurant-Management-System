@@ -14,7 +14,7 @@ public class StaffSwingControllerTest {
     public TemporaryFolder folder = new TemporaryFolder();
 
     @Test
-    public void controllerAuthenticatesAndReflectsObservedOrderChanges() {
+    public void controller_orderChanges_authenticatesAndReflects() {
         Path file = folder.getRoot().toPath().resolve("tableturn.json");
         Store store = new Store("swing-test", file, false);
         store.load();

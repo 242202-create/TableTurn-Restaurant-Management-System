@@ -15,7 +15,7 @@ import static org.junit.Assert.fail;
  */
 public class StripeGatewayTest {
     @Test
-    public void acceptsAValidSignedWebhook() throws Exception {
+    public void verifyWebhook_validSignature_accepts() throws Exception {
         String secret = "test-signing-secret";
         String payload = "{\"type\":\"checkout.session.completed\",\"data\":{\"object\":{}}}";
         long timestamp = System.currentTimeMillis() / 1000;
@@ -27,7 +27,7 @@ public class StripeGatewayTest {
     }
 
     @Test
-    public void rejectsInvalidOrExpiredSignatures() {
+    public void verifyWebhook_invalidOrExpiredSignature_throws() {
         String payload = "{\"type\":\"test\"}";
         long timestamp = System.currentTimeMillis() / 1000 - 600;
         String signature = "t=" + timestamp + ",v1=bad";
@@ -38,7 +38,7 @@ public class StripeGatewayTest {
     }
 
     @Test
-    public void rejectsMalformedWebhookPayload() throws Exception {
+    public void verifyWebhook_malformedPayload_throws() throws Exception {
         String secret = "secret";
         String payload = "{";
         long timestamp = System.currentTimeMillis() / 1000;
@@ -48,7 +48,7 @@ public class StripeGatewayTest {
     }
 
     @Test
-    public void objectReturnsEmptyMapForNonObjectValues() {
+    public void object_nonObjectValue_returnsEmptyMap() {
         assertTrue(StripeGateway.object("bad").isEmpty());
         assertEquals("value", StripeGateway.object(Map.of("key", "value")).get("key"));
     }

@@ -21,7 +21,7 @@ public class StoreTest {
     }
 
     @Test
-    public void addMenuAndCreateParcelOrderUsesServerPriceAndTax() {
+    public void createOrder_parcel_usesServerPriceAndTax() {
         Store store = newStore();
         Map<String, Object> item = new LinkedHashMap<>();
         item.put("name", "Pizza");
@@ -47,7 +47,7 @@ public class StoreTest {
     }
 
     @Test
-    public void emptyCartIsRejected() {
+    public void createOrder_emptyCart_throws() {
         Store store = newStore();
         Map<String, Object> orderRequest = new LinkedHashMap<>();
         orderRequest.put("type", "PARCEL");
@@ -64,7 +64,7 @@ public class StoreTest {
     }
 
     @Test
-    public void duplicateCartEntriesCannotExceedItemQuantityLimit() {
+    public void createOrder_duplicateEntriesOverLimit_throws() {
         Store store = newStore();
         store.addMenu(Map.of("name", "Pizza", "price", 100.0));
         Map<String, Object> request = new LinkedHashMap<>();
@@ -85,7 +85,7 @@ public class StoreTest {
     }
 
     @Test
-    public void dineInRequiresValidTableAndRejectsOutOfRangeTable() {
+    public void createOrder_dineInTableOutOfRange_throws() {
         Store store = newStore();
         Map<String, Object> orderRequest = new LinkedHashMap<>();
         orderRequest.put("type", "DINE_IN");
@@ -103,13 +103,13 @@ public class StoreTest {
     }
 
     @Test
-    public void streamReturnsOnlyUnpaidOrdersNewestFirst() {
+    public void unpaidOrders_mixedOrders_returnsNewestUnpaid() {
         Store store = newStore();
         assertTrue(store.unpaidOrdersNewestFirst().isEmpty());
     }
 
     @Test
-    public void unknownOrderStatusThrowsValidationException() {
+    public void setStatus_unknownStatus_throws() {
         try {
             OrderState.from("BAD_STATUS");
             fail("Expected ValidationException");
@@ -119,7 +119,7 @@ public class StoreTest {
     }
 
     @Test
-    public void menuAvailabilityUpdateAndDeleteWork() {
+    public void updateMenu_availabilityAndDelete_applies() {
         Store store = newStore();
         Map<String, Object> item = new LinkedHashMap<>();
         item.put("name", "Tea");
@@ -136,7 +136,7 @@ public class StoreTest {
     }
 
     @Test
-    public void settingEtaHasBoundaryChecks() {
+    public void setEta_boundaryValues_enforced() {
         Store store = newStore();
         Map<String, Object> item = new LinkedHashMap<>();
         item.put("name", "Burger");
@@ -164,7 +164,7 @@ public class StoreTest {
     }
 
     @Test
-    public void statusTransitionAndCashPaymentWorkEndToEnd() {
+    public void orderFlow_statusAndCashPayment_completes() {
         Store store = newStore();
         Map<String, Object> item = new LinkedHashMap<>();
         item.put("name", "Rice");
@@ -194,7 +194,7 @@ public class StoreTest {
     }
 
     @Test
-    public void customerSignupLoginAndMeWork() {
+    public void customer_signupLoginAndMe_succeeds() {
         Store store = newStore();
         Map<String, Object> signup = new LinkedHashMap<>();
         signup.put("name", "Test Customer");

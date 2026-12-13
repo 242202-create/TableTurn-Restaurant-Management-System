@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<checkstyle version="9.3">
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\AccountSecurity.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\ApiException.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\AutoSaveService.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\BillCalculator.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\CashPaymentStrategy.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\ChangeObserver.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\Customer.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\CustomerService.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\FeedbackChatService.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\GroqAiService.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\Json.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\Main.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\MenuItem.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\MenuService.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\Money.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\Order.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\OrderFactory.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\OrderItem.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\OrderState.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\OrderWorkflow.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\package-info.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\PaymentConfigurationService.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\PaymentStrategy.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\PaymentStrategyFactory.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\PersistenceException.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\ReportingService.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\StaffSwingApp.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\StaffSwingController.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\Store.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\StripeGateway.java">
+</file>
+<file name="C:\Users\dell\Documents\TableTurn-Complete\TableTurn-Complete\TableTurn\src\main\java\tableturn\ValidationException.java">
+</file>
+</checkstyle>

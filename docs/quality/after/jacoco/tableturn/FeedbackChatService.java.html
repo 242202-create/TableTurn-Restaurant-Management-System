@@ -1,0 +1,406 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FeedbackChatService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">TableTurn</a> &gt; <a href="index.source.html" class="el_package">tableturn</a> &gt; <span class="el_source">FeedbackChatService.java</span></div><h1>FeedbackChatService.java</h1><pre class="source lang-java linenums">package tableturn;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Coordinates feedback and customer-support conversations for a restaurant.
+ */
+final class FeedbackChatService {
+    private final Store store;
+
+<span class="fc" id="L15">    FeedbackChatService(Store store) {</span>
+<span class="fc" id="L16">        this.store = store;</span>
+<span class="fc" id="L17">    }</span>
+
+    List&lt;Object&gt; customerNotifications(Store.Session session) {
+<span class="fc" id="L20">        int customerId = Integer.parseInt(session.user());</span>
+<span class="fc" id="L21">        List&lt;Object&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L22" title="All 2 branches covered.">        for (Map&lt;String, Object&gt; refund : store.refundRecords()) {</span>
+<span class="fc" id="L23">            Order order = store.findOrderForService((int) Json.n0(refund.get(&quot;orderId&quot;)));</span>
+<span class="pc bpc" id="L24" title="2 of 4 branches missed.">            if (order == null || order.customerId != customerId) {</span>
+<span class="fc" id="L25">                continue;</span>
+            }
+<span class="nc" id="L27">            String status = Json.s(refund.get(&quot;status&quot;));</span>
+<span class="nc" id="L28">            if (List.of(&quot;APPROVED&quot;, &quot;REJECTED&quot;, &quot;REFUNDED&quot;, &quot;COMPLETED&quot;,</span>
+<span class="nc bnc" id="L29" title="All 2 branches missed.">                    &quot;PROCESSING&quot;, &quot;FAILED&quot;).contains(status)) {</span>
+<span class="nc" id="L30">                Map&lt;String, Object&gt; notification = new LinkedHashMap&lt;&gt;();</span>
+<span class="nc" id="L31">                notification.put(&quot;type&quot;, &quot;REFUND&quot;);</span>
+<span class="nc" id="L32">                notification.put(&quot;id&quot;, refund.get(&quot;id&quot;));</span>
+<span class="nc" id="L33">                notification.put(&quot;orderId&quot;, order.id);</span>
+<span class="nc bnc" id="L34" title="All 2 branches missed.">                notification.put(&quot;status&quot;, status.equals(&quot;COMPLETED&quot;) ? &quot;REFUNDED&quot;</span>
+<span class="nc bnc" id="L35" title="All 4 branches missed.">                        : (status.equals(&quot;PROCESSING&quot;) || status.equals(&quot;FAILED&quot;))</span>
+<span class="nc" id="L36">                                ? &quot;APPROVED&quot; : status);</span>
+<span class="nc" id="L37">                notification.put(&quot;reason&quot;, refund.getOrDefault(&quot;decisionReason&quot;, &quot;&quot;));</span>
+<span class="nc" id="L38">                notification.put(&quot;createdAt&quot;,</span>
+<span class="nc" id="L39">                        refund.getOrDefault(&quot;updatedAt&quot;, refund.get(&quot;createdAt&quot;)));</span>
+<span class="nc" id="L40">                result.add(notification);</span>
+            }
+<span class="nc" id="L42">        }</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        for (Map&lt;String, Object&gt; row : store.feedbackRecords()) {</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">            if (Json.n0(row.get(&quot;customerId&quot;)) == customerId</span>
+<span class="pc bpc" id="L45" title="1 of 2 branches missed.">                    &amp;&amp; !Json.s(row.get(&quot;reply&quot;)).isEmpty()) {</span>
+<span class="fc" id="L46">                Map&lt;String, Object&gt; notification = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L47">                notification.put(&quot;type&quot;, &quot;FEEDBACK_REPLY&quot;);</span>
+<span class="fc" id="L48">                notification.put(&quot;id&quot;, row.get(&quot;id&quot;));</span>
+<span class="fc" id="L49">                notification.put(&quot;orderId&quot;, row.get(&quot;orderId&quot;));</span>
+<span class="fc" id="L50">                notification.put(&quot;reply&quot;, row.get(&quot;reply&quot;));</span>
+<span class="fc" id="L51">                notification.put(&quot;createdAt&quot;,</span>
+<span class="fc" id="L52">                        row.getOrDefault(&quot;repliedAt&quot;, row.get(&quot;createdAt&quot;)));</span>
+<span class="fc" id="L53">                result.add(notification);</span>
+            }
+<span class="fc" id="L55">        }</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">        for (Map&lt;String, Object&gt; conversation : store.conversationRecords()) {</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">            if (Json.n0(conversation.get(&quot;customerId&quot;)) != customerId) {</span>
+<span class="fc" id="L58">                continue;</span>
+            }
+            @SuppressWarnings(&quot;unchecked&quot;)
+<span class="fc" id="L61">            List&lt;Map&lt;String, Object&gt;&gt; messages =</span>
+<span class="fc" id="L62">                    (List&lt;Map&lt;String, Object&gt;&gt;) conversation.get(&quot;messages&quot;);</span>
+<span class="pc bpc" id="L63" title="2 of 4 branches missed.">            if (messages == null || messages.isEmpty()) {</span>
+<span class="nc" id="L64">                continue;</span>
+            }
+<span class="fc" id="L66">            Map&lt;String, Object&gt; last = messages.get(messages.size() - 1);</span>
+<span class="pc bpc" id="L67" title="1 of 2 branches missed.">            if (!&quot;CUSTOMER&quot;.equals(Json.s(last.get(&quot;role&quot;)))) {</span>
+<span class="fc" id="L68">                Map&lt;String, Object&gt; notification = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L69">                notification.put(&quot;type&quot;, &quot;CHAT&quot;);</span>
+<span class="fc" id="L70">                notification.put(&quot;id&quot;, conversation.get(&quot;id&quot;));</span>
+<span class="fc" id="L71">                notification.put(&quot;createdAt&quot;, last.get(&quot;createdAt&quot;));</span>
+<span class="fc" id="L72">                notification.put(&quot;message&quot;, last.get(&quot;text&quot;));</span>
+<span class="fc" id="L73">                result.add(notification);</span>
+            }
+<span class="fc" id="L75">        }</span>
+<span class="fc" id="L76">        return result;</span>
+    }
+
+    Map&lt;String, Object&gt; submitFeedback(Map&lt;String, Object&gt; input, Store.Session session) {
+<span class="fc" id="L80">        int orderId = (int) Json.n0(input.get(&quot;orderId&quot;));</span>
+<span class="fc" id="L81">        Order order = store.findOrderForService(orderId);</span>
+<span class="pc bpc" id="L82" title="2 of 4 branches missed.">        if (order == null || order.customerId != Integer.parseInt(session.user())) {</span>
+<span class="nc" id="L83">            throw new ApiException(404, &quot;Order not found&quot;);</span>
+        }
+<span class="pc bpc" id="L85" title="1 of 2 branches missed.">        if (!List.of(&quot;COMPLETED&quot;, &quot;READY&quot;, &quot;SERVED&quot;).contains(order.status)) {</span>
+<span class="nc" id="L86">            throw new ApiException(400, &quot;Feedback is available after the order is ready&quot;);</span>
+        }
+<span class="fc" id="L88">        String type = Json.s(input.get(&quot;type&quot;)).toUpperCase(Locale.ROOT);</span>
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">        if (!List.of(&quot;FOOD&quot;, &quot;SERVICE&quot;, &quot;STAFF&quot;).contains(type)) {</span>
+<span class="nc" id="L90">            throw new ApiException(400, &quot;Feedback type must be FOOD, SERVICE or STAFF&quot;);</span>
+        }
+<span class="fc" id="L92">        int itemId = (int) Json.n0(input.get(&quot;itemId&quot;));</span>
+<span class="fc" id="L93">        String itemName = &quot;&quot;;</span>
+<span class="pc bpc" id="L94" title="1 of 2 branches missed.">        if (type.equals(&quot;FOOD&quot;)) {</span>
+<span class="pc bpc" id="L95" title="1 of 2 branches missed.">            for (OrderItem item : order.items) {</span>
+<span class="pc bpc" id="L96" title="1 of 2 branches missed.">                if (item.itemId == itemId) {</span>
+<span class="fc" id="L97">                    itemName = item.name;</span>
+<span class="fc" id="L98">                    break;</span>
+                }
+<span class="nc" id="L100">            }</span>
+<span class="pc bpc" id="L101" title="1 of 2 branches missed.">            if (itemName.isEmpty()) {</span>
+<span class="nc" id="L102">                throw new ApiException(400,</span>
+                        &quot;You can only review food items from this order&quot;);
+            }
+        }
+<span class="fc" id="L106">        String department = store.cleanForService(input.get(&quot;department&quot;), 40)</span>
+<span class="fc" id="L107">                .toUpperCase(Locale.ROOT);</span>
+<span class="pc bpc" id="L108" title="1 of 2 branches missed.">        if (type.equals(&quot;STAFF&quot;) &amp;&amp; !List.of(</span>
+                &quot;OWNER / MANAGEMENT&quot;, &quot;ADMIN / CUSTOMER SUPPORT&quot;, &quot;RESTAURANT STAFF&quot;,
+                &quot;KITCHEN STAFF / CHEF&quot;, &quot;WAITER / SERVING STAFF&quot;,
+<span class="nc bnc" id="L111" title="All 2 branches missed.">                &quot;DELIVERY STAFF&quot;, &quot;CASHIER / BILLING STAFF&quot;).contains(department)) {</span>
+<span class="nc" id="L112">            throw new ApiException(400, &quot;Select a valid staff or department&quot;);</span>
+        }
+<span class="fc bfc" id="L114" title="All 2 branches covered.">        for (Map&lt;String, Object&gt; existing : store.feedbackRecords()) {</span>
+<span class="pc bpc" id="L115" title="1 of 2 branches missed.">            if (Json.n0(existing.get(&quot;customerId&quot;)) == order.customerId</span>
+<span class="nc bnc" id="L116" title="All 2 branches missed.">                    &amp;&amp; Json.n0(existing.get(&quot;orderId&quot;)) == orderId</span>
+<span class="nc bnc" id="L117" title="All 2 branches missed.">                    &amp;&amp; Json.s(existing.get(&quot;type&quot;)).equals(type)</span>
+<span class="nc bnc" id="L118" title="All 2 branches missed.">                    &amp;&amp; (!type.equals(&quot;FOOD&quot;)</span>
+<span class="nc bnc" id="L119" title="All 2 branches missed.">                            || Json.n0(existing.get(&quot;itemId&quot;)) == itemId)</span>
+<span class="nc bnc" id="L120" title="All 2 branches missed.">                    &amp;&amp; (!type.equals(&quot;STAFF&quot;)</span>
+<span class="nc bnc" id="L121" title="All 2 branches missed.">                            || (Json.s(existing.get(&quot;department&quot;)).equals(department)</span>
+<span class="nc" id="L122">                                    &amp;&amp; Json.s(existing.get(&quot;target&quot;))</span>
+<span class="nc bnc" id="L123" title="All 2 branches missed.">                                            .equals(store.cleanForService(</span>
+<span class="nc" id="L124">                                                    input.get(&quot;target&quot;), 60))))) {</span>
+<span class="nc" id="L125">                throw new ApiException(409,</span>
+                        &quot;You have already submitted this feedback for the order&quot;);
+            }
+<span class="fc" id="L128">        }</span>
+<span class="fc" id="L129">        int overall = (int) Json.n0(input.get(&quot;rating&quot;));</span>
+<span class="pc bpc" id="L130" title="2 of 4 branches missed.">        if (overall &lt; 1 || overall &gt; 5) {</span>
+<span class="nc" id="L131">            throw new ApiException(400, &quot;Rating must be between 1 and 5&quot;);</span>
+        }
+<span class="fc" id="L133">        Map&lt;String, Object&gt; row = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L134">        row.put(&quot;id&quot;, &quot;FB-&quot; + (store.feedbackRecords().size() + 1));</span>
+<span class="fc" id="L135">        row.put(&quot;customerId&quot;, order.customerId);</span>
+<span class="fc" id="L136">        row.put(&quot;customerName&quot;, order.customerName);</span>
+<span class="fc" id="L137">        row.put(&quot;restaurant&quot;, store.restaurantNameForService());</span>
+<span class="fc" id="L138">        row.put(&quot;orderId&quot;, order.id);</span>
+<span class="fc" id="L139">        row.put(&quot;type&quot;, type);</span>
+<span class="fc" id="L140">        row.put(&quot;itemId&quot;, itemId);</span>
+<span class="fc" id="L141">        row.put(&quot;itemName&quot;, itemName);</span>
+<span class="fc" id="L142">        row.put(&quot;department&quot;, department);</span>
+<span class="fc" id="L143">        row.put(&quot;target&quot;, store.cleanForService(input.get(&quot;target&quot;), 60));</span>
+<span class="fc" id="L144">        row.put(&quot;rating&quot;, overall);</span>
+<span class="fc bfc" id="L145" title="All 2 branches covered.">        for (String field : List.of(&quot;quality&quot;, &quot;taste&quot;, &quot;quantity&quot;, &quot;presentation&quot;, &quot;price&quot;)) {</span>
+<span class="pc bpc" id="L146" title="1 of 2 branches missed.">            if (type.equals(&quot;FOOD&quot;)) {</span>
+<span class="fc" id="L147">                int rating = (int) Json.n0(input.get(field));</span>
+<span class="pc bpc" id="L148" title="2 of 4 branches missed.">                if (rating &lt; 1 || rating &gt; 5) {</span>
+<span class="nc" id="L149">                    throw new ApiException(400,</span>
+                            field + &quot; rating must be between 1 and 5&quot;);
+                }
+<span class="fc" id="L152">                row.put(field, rating);</span>
+            }
+<span class="fc" id="L154">        }</span>
+<span class="fc" id="L155">        String review = store.cleanForService(input.get(&quot;review&quot;), 1000);</span>
+<span class="pc bpc" id="L156" title="1 of 2 branches missed.">        if (review.isEmpty()) {</span>
+<span class="nc" id="L157">            throw new ApiException(400, &quot;Please enter your review&quot;);</span>
+        }
+<span class="fc" id="L159">        row.put(&quot;review&quot;, review);</span>
+<span class="fc" id="L160">        row.put(&quot;reply&quot;, &quot;&quot;);</span>
+<span class="fc" id="L161">        row.put(&quot;status&quot;, &quot;OPEN&quot;);</span>
+<span class="fc" id="L162">        row.put(&quot;createdAt&quot;, System.currentTimeMillis());</span>
+<span class="fc" id="L163">        store.feedbackRecords().add(row);</span>
+<span class="fc" id="L164">        store.auditForService(session.user(), &quot;FEEDBACK_SUBMITTED&quot;,</span>
+<span class="fc" id="L165">                row.get(&quot;id&quot;).toString(), Map.of(&quot;orderId&quot;, orderId, &quot;type&quot;, type));</span>
+<span class="fc" id="L166">        store.persistForService();</span>
+<span class="fc" id="L167">        return row;</span>
+    }
+
+    List&lt;Object&gt; feedbackList(Store.Session session) {
+<span class="fc" id="L171">        List&lt;Object&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L172" title="All 2 branches covered.">        for (int index = store.feedbackRecords().size() - 1; index &gt;= 0; index--) {</span>
+<span class="fc" id="L173">            Map&lt;String, Object&gt; row = store.feedbackRecords().get(index);</span>
+<span class="pc bpc" id="L174" title="1 of 2 branches missed.">            if (staffCanSeeFeedback(session, row)) {</span>
+<span class="fc" id="L175">                result.add(new LinkedHashMap&lt;&gt;(row));</span>
+            }
+        }
+<span class="fc" id="L178">        return result;</span>
+    }
+
+    List&lt;Object&gt; customerFeedback(Store.Session session) {
+<span class="fc" id="L182">        int customerId = Integer.parseInt(session.user());</span>
+<span class="fc" id="L183">        List&lt;Object&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L184" title="All 2 branches covered.">        for (Map&lt;String, Object&gt; row : store.feedbackRecords()) {</span>
+<span class="fc bfc" id="L185" title="All 2 branches covered.">            if (Json.n0(row.get(&quot;customerId&quot;)) == customerId) {</span>
+<span class="fc" id="L186">                result.add(new LinkedHashMap&lt;&gt;(row));</span>
+            }
+<span class="fc" id="L188">        }</span>
+<span class="fc" id="L189">        return result;</span>
+    }
+
+    Map&lt;String, Object&gt; replyFeedback(String id, String reply, Store.Session session) {
+<span class="fc" id="L193">        String text = store.cleanForService(reply, 1000);</span>
+<span class="pc bpc" id="L194" title="1 of 2 branches missed.">        if (text.isEmpty()) {</span>
+<span class="nc" id="L195">            throw new ApiException(400, &quot;Reply is required&quot;);</span>
+        }
+<span class="pc bpc" id="L197" title="1 of 2 branches missed.">        for (Map&lt;String, Object&gt; row : store.feedbackRecords()) {</span>
+<span class="pc bpc" id="L198" title="1 of 2 branches missed.">            if (id.equals(Json.s(row.get(&quot;id&quot;)))) {</span>
+<span class="pc bpc" id="L199" title="1 of 2 branches missed.">                if (!staffCanSeeFeedback(session, row)) {</span>
+<span class="nc" id="L200">                    throw new ApiException(403, &quot;You cannot access this feedback&quot;);</span>
+                }
+<span class="fc" id="L202">                row.put(&quot;reply&quot;, text);</span>
+<span class="fc" id="L203">                row.put(&quot;repliedBy&quot;, session.user());</span>
+<span class="fc" id="L204">                row.put(&quot;repliedAt&quot;, System.currentTimeMillis());</span>
+<span class="fc" id="L205">                store.persistForService();</span>
+<span class="fc" id="L206">                return row;</span>
+            }
+<span class="nc" id="L208">        }</span>
+<span class="nc" id="L209">        throw new ApiException(404, &quot;Feedback not found&quot;);</span>
+    }
+
+    Map&lt;String, Object&gt; updateFeedbackStatus(
+            String id, String status, Store.Session session) {
+<span class="fc" id="L214">        String next = status.toUpperCase(Locale.ROOT);</span>
+<span class="pc bpc" id="L215" title="1 of 2 branches missed.">        if (!List.of(&quot;OPEN&quot;, &quot;IN_REVIEW&quot;, &quot;RESOLVED&quot;).contains(next)) {</span>
+<span class="nc" id="L216">            throw new ApiException(400,</span>
+                    &quot;Feedback status must be OPEN, IN_REVIEW or RESOLVED&quot;);
+        }
+<span class="pc bpc" id="L219" title="1 of 2 branches missed.">        for (Map&lt;String, Object&gt; row : store.feedbackRecords()) {</span>
+<span class="pc bpc" id="L220" title="1 of 2 branches missed.">            if (id.equals(Json.s(row.get(&quot;id&quot;)))) {</span>
+<span class="pc bpc" id="L221" title="1 of 2 branches missed.">                if (!staffCanSeeFeedback(session, row)) {</span>
+<span class="nc" id="L222">                    throw new ApiException(403, &quot;You cannot access this feedback&quot;);</span>
+                }
+<span class="fc" id="L224">                row.put(&quot;status&quot;, next);</span>
+<span class="fc" id="L225">                row.put(&quot;actionBy&quot;, session.user());</span>
+<span class="fc" id="L226">                row.put(&quot;actionAt&quot;, System.currentTimeMillis());</span>
+<span class="fc" id="L227">                store.auditForService(session.user(), &quot;FEEDBACK_&quot; + next, id,</span>
+<span class="fc" id="L228">                        Map.of(&quot;orderId&quot;, row.get(&quot;orderId&quot;)));</span>
+<span class="fc" id="L229">                store.persistForService();</span>
+<span class="fc" id="L230">                return row;</span>
+            }
+<span class="nc" id="L232">        }</span>
+<span class="nc" id="L233">        throw new ApiException(404, &quot;Feedback not found&quot;);</span>
+    }
+
+    List&lt;Object&gt; listChats(Store.Session session) {
+<span class="fc" id="L237">        List&lt;Object&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L238" title="All 2 branches covered.">        for (int index = store.conversationRecords().size() - 1; index &gt;= 0; index--) {</span>
+<span class="fc" id="L239">            Map&lt;String, Object&gt; conversation = store.conversationRecords().get(index);</span>
+<span class="fc bfc" id="L240" title="All 2 branches covered.">            if (canAccessChat(conversation, session)) {</span>
+<span class="fc" id="L241">                result.add(new LinkedHashMap&lt;&gt;(conversation));</span>
+            }
+        }
+<span class="fc" id="L244">        return result;</span>
+    }
+
+    List&lt;Map&lt;String, Object&gt;&gt; chatMessagesForDraft(
+            String conversationId, Store.Session session) {
+<span class="nc" id="L249">        Map&lt;String, Object&gt; conversation = null;</span>
+<span class="nc bnc" id="L250" title="All 2 branches missed.">        for (Map&lt;String, Object&gt; candidate : store.conversationRecords()) {</span>
+<span class="nc bnc" id="L251" title="All 2 branches missed.">            if (conversationId.equals(Json.s(candidate.get(&quot;id&quot;)))) {</span>
+<span class="nc" id="L252">                conversation = candidate;</span>
+<span class="nc" id="L253">                break;</span>
+            }
+<span class="nc" id="L255">        }</span>
+<span class="nc bnc" id="L256" title="All 2 branches missed.">        if (conversation == null) {</span>
+<span class="nc" id="L257">            throw new ApiException(404, &quot;Conversation not found&quot;);</span>
+        }
+<span class="nc bnc" id="L259" title="All 4 branches missed.">        if (&quot;CUSTOMER&quot;.equals(session.role()) || !canAccessChat(conversation, session)) {</span>
+<span class="nc" id="L260">            throw new ApiException(403, &quot;You cannot access this conversation&quot;);</span>
+        }
+<span class="nc" id="L262">        Object value = conversation.get(&quot;messages&quot;);</span>
+<span class="nc bnc" id="L263" title="All 2 branches missed.">        if (!(value instanceof List&lt;?&gt; source)) {</span>
+<span class="nc" id="L264">            return List.of();</span>
+        }
+<span class="nc" id="L266">        List&lt;Map&lt;String, Object&gt;&gt; messages = new ArrayList&lt;&gt;();</span>
+<span class="nc bnc" id="L267" title="All 2 branches missed.">        for (Object item : source) {</span>
+<span class="nc bnc" id="L268" title="All 2 branches missed.">            if (item instanceof Map&lt;?, ?&gt; message) {</span>
+<span class="nc" id="L269">                Map&lt;String, Object&gt; safe = new LinkedHashMap&lt;&gt;();</span>
+<span class="nc" id="L270">                safe.put(&quot;role&quot;, message.get(&quot;role&quot;));</span>
+<span class="nc" id="L271">                safe.put(&quot;text&quot;, message.get(&quot;text&quot;));</span>
+<span class="nc" id="L272">                messages.add(safe);</span>
+            }
+<span class="nc" id="L274">        }</span>
+<span class="nc" id="L275">        return messages;</span>
+    }
+
+    Map&lt;String, Object&gt; postChatMessage(String conversationId, String message,
+            String department, int orderId, Store.Session session) {
+<span class="fc" id="L280">        String text = store.cleanForService(message, 2000);</span>
+<span class="pc bpc" id="L281" title="1 of 2 branches missed.">        if (text.isEmpty()) {</span>
+<span class="nc" id="L282">            throw new ApiException(400, &quot;Message cannot be empty&quot;);</span>
+        }
+<span class="fc" id="L284">        Map&lt;String, Object&gt; conversation = null;</span>
+<span class="fc bfc" id="L285" title="All 2 branches covered.">        if (!conversationId.isEmpty()) {</span>
+<span class="pc bpc" id="L286" title="1 of 2 branches missed.">            for (Map&lt;String, Object&gt; candidate : store.conversationRecords()) {</span>
+<span class="pc bpc" id="L287" title="1 of 2 branches missed.">                if (conversationId.equals(Json.s(candidate.get(&quot;id&quot;)))) {</span>
+<span class="fc" id="L288">                    conversation = candidate;</span>
+<span class="fc" id="L289">                    break;</span>
+                }
+<span class="pc" id="L291">            }</span>
+<span class="pc bpc" id="L292" title="1 of 2 branches missed.">        } else if (&quot;CUSTOMER&quot;.equals(session.role())) {</span>
+<span class="fc" id="L293">            conversation = createConversation(department, orderId, session);</span>
+        } else {
+<span class="nc" id="L295">            throw new ApiException(400,</span>
+                    &quot;Start a conversation from the customer account&quot;);
+        }
+<span class="pc bpc" id="L298" title="1 of 2 branches missed.">        if (conversation == null) {</span>
+<span class="nc" id="L299">            throw new ApiException(404, &quot;Conversation not found&quot;);</span>
+        }
+<span class="pc bpc" id="L301" title="1 of 2 branches missed.">        if (!canAccessChat(conversation, session)) {</span>
+<span class="nc" id="L302">            throw new ApiException(403, &quot;You cannot access this conversation&quot;);</span>
+        }
+        @SuppressWarnings(&quot;unchecked&quot;)
+<span class="fc" id="L305">        List&lt;Map&lt;String, Object&gt;&gt; messages =</span>
+<span class="fc" id="L306">                (List&lt;Map&lt;String, Object&gt;&gt;) conversation.get(&quot;messages&quot;);</span>
+<span class="fc" id="L307">        Map&lt;String, Object&gt; row = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L308">        row.put(&quot;id&quot;, messages.size() + 1);</span>
+<span class="fc" id="L309">        row.put(&quot;sender&quot;, session.user());</span>
+<span class="fc" id="L310">        row.put(&quot;role&quot;, session.role());</span>
+<span class="fc" id="L311">        row.put(&quot;text&quot;, text);</span>
+<span class="fc" id="L312">        row.put(&quot;createdAt&quot;, System.currentTimeMillis());</span>
+<span class="fc" id="L313">        messages.add(row);</span>
+<span class="fc" id="L314">        conversation.put(&quot;updatedAt&quot;, row.get(&quot;createdAt&quot;));</span>
+<span class="fc" id="L315">        store.persistForService();</span>
+<span class="fc" id="L316">        return new LinkedHashMap&lt;&gt;(conversation);</span>
+    }
+
+    private Map&lt;String, Object&gt; createConversation(
+            String department, int orderId, Store.Session session) {
+<span class="fc" id="L321">        Map&lt;String, Object&gt; conversation = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L322">        conversation.put(&quot;id&quot;, &quot;CH-&quot; + (store.conversationRecords().size() + 1));</span>
+<span class="fc" id="L323">        conversation.put(&quot;customerId&quot;, Integer.parseInt(session.user()));</span>
+<span class="fc" id="L324">        Customer customer = store.customerForService(Integer.parseInt(session.user()));</span>
+<span class="pc bpc" id="L325" title="1 of 2 branches missed.">        conversation.put(&quot;customerName&quot;, customer == null ? &quot;Customer&quot; : customer.name);</span>
+<span class="fc" id="L326">        conversation.put(&quot;restaurant&quot;, store.restaurantNameForService());</span>
+<span class="pc bpc" id="L327" title="1 of 2 branches missed.">        if (orderId &gt; 0) {</span>
+<span class="fc" id="L328">            Order order = store.findOrderForService(orderId);</span>
+<span class="pc bpc" id="L329" title="2 of 4 branches missed.">            if (order == null || order.customerId != Integer.parseInt(session.user())) {</span>
+<span class="nc" id="L330">                throw new ApiException(404, &quot;Order not found&quot;);</span>
+            }
+        }
+<span class="fc" id="L333">        String target = department.toUpperCase(Locale.ROOT);</span>
+<span class="fc" id="L334">        if (!List.of(&quot;GENERAL&quot;, &quot;FOOD&quot;, &quot;REFUND&quot;, &quot;PAYMENT&quot;,</span>
+<span class="pc bpc" id="L335" title="1 of 2 branches missed.">                &quot;DELIVERY&quot;, &quot;SERVICE&quot;).contains(target)) {</span>
+<span class="nc" id="L336">            throw new ApiException(400, &quot;Select a valid conversation department&quot;);</span>
+        }
+<span class="fc" id="L338">        conversation.put(&quot;orderId&quot;, orderId);</span>
+<span class="pc bpc" id="L339" title="1 of 2 branches missed.">        conversation.put(&quot;department&quot;, target.equals(&quot;REFUND&quot;) ? &quot;PAYMENT&quot;</span>
+<span class="pc bpc" id="L340" title="1 of 2 branches missed.">                : target.equals(&quot;FOOD&quot;) ? &quot;KITCHEN&quot; : target);</span>
+<span class="fc" id="L341">        conversation.put(&quot;messages&quot;, new ArrayList&lt;Map&lt;String, Object&gt;&gt;());</span>
+<span class="fc" id="L342">        conversation.put(&quot;createdAt&quot;, System.currentTimeMillis());</span>
+<span class="fc" id="L343">        store.conversationRecords().add(conversation);</span>
+<span class="fc" id="L344">        return conversation;</span>
+    }
+
+    private boolean staffCanSeeFeedback(Store.Session session,
+            Map&lt;String, Object&gt; row) {
+<span class="fc" id="L349">        String role = session.role();</span>
+<span class="pc bpc" id="L350" title="4 of 6 branches missed.">        if (role.equals(&quot;OWNER&quot;) || role.equals(&quot;ADMIN&quot;) || role.equals(&quot;MANAGER&quot;)) {</span>
+<span class="fc" id="L351">            return true;</span>
+        }
+<span class="nc" id="L353">        String department = Json.s(row.get(&quot;department&quot;));</span>
+<span class="nc bnc" id="L354" title="All 2 branches missed.">        if (role.equals(&quot;KITCHEN&quot;)) {</span>
+<span class="nc bnc" id="L355" title="All 2 branches missed.">            return Json.s(row.get(&quot;type&quot;)).equals(&quot;FOOD&quot;)</span>
+<span class="nc bnc" id="L356" title="All 2 branches missed.">                    || department.equals(&quot;KITCHEN STAFF / CHEF&quot;);</span>
+        }
+<span class="nc bnc" id="L358" title="All 2 branches missed.">        if (role.equals(&quot;SUPPORT&quot;)) {</span>
+<span class="nc" id="L359">            return department.equals(&quot;ADMIN / CUSTOMER SUPPORT&quot;);</span>
+        }
+<span class="nc bnc" id="L361" title="All 2 branches missed.">        if (role.equals(&quot;STAFF&quot;)) {</span>
+<span class="nc" id="L362">            return department.equals(&quot;RESTAURANT STAFF&quot;);</span>
+        }
+<span class="nc bnc" id="L364" title="All 2 branches missed.">        if (role.equals(&quot;WAITER&quot;)) {</span>
+<span class="nc bnc" id="L365" title="All 2 branches missed.">            return department.equals(&quot;WAITER / SERVING STAFF&quot;)</span>
+<span class="nc bnc" id="L366" title="All 2 branches missed.">                    || department.equals(&quot;RESTAURANT STAFF&quot;);</span>
+        }
+<span class="nc bnc" id="L368" title="All 2 branches missed.">        if (role.equals(&quot;DELIVERY&quot;)) {</span>
+<span class="nc" id="L369">            return department.equals(&quot;DELIVERY STAFF&quot;);</span>
+        }
+<span class="nc bnc" id="L371" title="All 2 branches missed.">        if (role.equals(&quot;CASHIER&quot;)) {</span>
+<span class="nc" id="L372">            return department.equals(&quot;CASHIER / BILLING STAFF&quot;);</span>
+        }
+<span class="nc" id="L374">        return false;</span>
+    }
+
+    private boolean canAccessChat(Map&lt;String, Object&gt; conversation,
+            Store.Session session) {
+<span class="fc bfc" id="L379" title="All 2 branches covered.">        if (&quot;CUSTOMER&quot;.equals(session.role())) {</span>
+<span class="fc" id="L380">            return Json.n0(conversation.get(&quot;customerId&quot;))</span>
+<span class="fc bfc" id="L381" title="All 2 branches covered.">                    == Integer.parseInt(session.user());</span>
+        }
+<span class="fc" id="L383">        String department = Json.s(conversation.get(&quot;department&quot;));</span>
+<span class="fc" id="L384">        if (List.of(&quot;OWNER&quot;, &quot;ADMIN&quot;, &quot;MANAGER&quot;, &quot;SUPPORT&quot;)</span>
+<span class="pc bpc" id="L385" title="1 of 2 branches missed.">                .contains(session.role())) {</span>
+<span class="fc" id="L386">            return true;</span>
+        }
+<span class="nc bnc" id="L388" title="All 2 branches missed.">        if (&quot;KITCHEN&quot;.equals(session.role())) {</span>
+<span class="nc bnc" id="L389" title="All 4 branches missed.">            return department.equals(&quot;KITCHEN&quot;) || department.equals(&quot;FOOD&quot;);</span>
+        }
+<span class="nc bnc" id="L391" title="All 2 branches missed.">        if (&quot;WAITER&quot;.equals(session.role())) {</span>
+<span class="nc bnc" id="L392" title="All 4 branches missed.">            return department.equals(&quot;SERVICE&quot;) || department.equals(&quot;GENERAL&quot;);</span>
+        }
+<span class="nc bnc" id="L394" title="All 2 branches missed.">        if (&quot;STAFF&quot;.equals(session.role())) {</span>
+<span class="nc bnc" id="L395" title="All 4 branches missed.">            return department.equals(&quot;SERVICE&quot;) || department.equals(&quot;GENERAL&quot;);</span>
+        }
+<span class="nc bnc" id="L397" title="All 2 branches missed.">        if (&quot;DELIVERY&quot;.equals(session.role())) {</span>
+<span class="nc" id="L398">            return department.equals(&quot;DELIVERY&quot;);</span>
+        }
+<span class="nc bnc" id="L400" title="All 2 branches missed.">        if (&quot;CASHIER&quot;.equals(session.role())) {</span>
+<span class="nc" id="L401">            return department.equals(&quot;PAYMENT&quot;);</span>
+        }
+<span class="nc" id="L403">        return false;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

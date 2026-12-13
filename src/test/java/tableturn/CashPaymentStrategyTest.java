@@ -14,7 +14,7 @@ public class CashPaymentStrategyTest {
     }
 
     @Test
-    public void exactCashMarksOrderPaid() {
+    public void settle_exactCash_marksPaid() {
         CashPaymentStrategy strategy = new CashPaymentStrategy();
         Order o = order(250);
         strategy.settle(o, 250);
@@ -24,7 +24,7 @@ public class CashPaymentStrategyTest {
     }
 
     @Test
-    public void changeAndPaidAtAreCalculated() {
+    public void settle_extraCash_recordsChangeAndPaidTime() {
         CashPaymentStrategy strategy = new CashPaymentStrategy();
         Order o = order(250);
         strategy.settle(o, 300);
@@ -33,7 +33,7 @@ public class CashPaymentStrategyTest {
     }
 
     @Test
-    public void insufficientCashThrowsValidationException() {
+    public void settle_insufficientCash_throws() {
         try {
             new CashPaymentStrategy().settle(order(250), 249);
             fail("Expected ValidationException");
@@ -43,7 +43,7 @@ public class CashPaymentStrategyTest {
     }
 
     @Test
-    public void cancelledOrPaidOrderCannotBeSettledAgain() {
+    public void settle_cancelledOrPaidOrder_throws() {
         CashPaymentStrategy strategy = new CashPaymentStrategy();
         Order cancelled = order(250);
         cancelled.status = "CANCELLED";

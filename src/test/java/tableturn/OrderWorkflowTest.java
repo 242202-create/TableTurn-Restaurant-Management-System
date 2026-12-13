@@ -11,7 +11,7 @@ import static org.junit.Assert.fail;
  */
 public class OrderWorkflowTest {
     @Test
-    public void appliesAllowedTransitionAndUpdatesTimestamp() {
+    public void apply_allowedTransition_updatesTimestamp() {
         Order order = order();
 
         OrderWorkflow.apply(order, "accepted", "ADMIN", 1234);
@@ -21,12 +21,12 @@ public class OrderWorkflowTest {
     }
 
     @Test
-    public void rejectsCancellationByNonAdmin() {
+    public void apply_cancelByNonAdmin_rejects() {
         assertApiException(() -> OrderWorkflow.apply(order(), "CANCELLED", "KITCHEN", 1), 403);
     }
 
     @Test
-    public void rejectsParcelCompletionBeforePayment() {
+    public void apply_completeUnpaidParcel_rejects() {
         Order order = order();
         order.status = "READY";
 
